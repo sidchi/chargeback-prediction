@@ -10,6 +10,7 @@ from chargeback_prediction.evaluation.costs import (
     expected_cost_decisions,
     hindsight_threshold_decisions,
     policy_outcome,
+    row_costs,
     top_k_decisions,
 )
 from chargeback_prediction.evaluation.run import (
@@ -48,6 +49,7 @@ __all__ = [
     "hindsight_threshold_decisions",
     "policy_outcome",
     "read_dispute_categories",
+    "row_costs",
     "run_evaluation",
     "top_k_decisions",
 ]
