@@ -12,6 +12,7 @@ Subcommands, in pipeline order:
 ``cbp evidence``  assemble representment evidence and a draft response packet per dispute
 ``cbp serve``     run the HTTP scoring service (``/v1/score``, ``/v1/explain``)
 ``cbp monitor``   score/feature drift and label-delayed calibration after the training date
+``cbp backtest``  walk-forward retraining backtest and a data-backed retraining cadence
 
 ``cbp demo`` runs all of the above except ``serve`` on a fresh dataset, narrating each step.
 """
@@ -29,6 +30,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from chargeback_prediction import __version__
+from chargeback_prediction.backtest import BacktestConfig
 from chargeback_prediction.evaluation.bootstrap import DEFAULT_RESAMPLES
 from chargeback_prediction.evaluation.costs import CostModel
 from chargeback_prediction.evaluation.run import EvaluationConfig
@@ -350,6 +352,56 @@ def _build_parser() -> argparse.ArgumentParser:
         default="never",
         help="exit with status 1 if the overall status reaches this level (for scheduled jobs)",
     )
+
+    bt_defaults = BacktestConfig()
+    bt = sub.add_parser(
+        "backtest",
+        help="Walk-forward backtest: retrain on a rolling origin and price retraining cadences.",
+        description="Replay history as a sequence of training dates, each seeing only the "
+        "labels that had arrived by then, and compare retraining cadences on ranking, "
+        "calibration and dollars (see docs/backtest.md). Needs a long history: "
+        "`cbp generate --days 1095` gives about two years of test windows.",
+    )
+    bt.add_argument(
+        "--features", type=Path, default=Path("data/features.csv"), help="feature table CSV"
+    )
+    bt.add_argument(
+        "--out", type=Path, default=Path("artifacts/backtest"), help="artifact directory"
+    )
+    bt.add_argument("--model", choices=[k.value for k in ModelKind], default=bt_defaults.model)
+    bt.add_argument(
+        "--cadence",
+        dest="cadences",
+        action="append",
+        metavar="DAYS|never",
+        help="retraining cadence to compare (repeatable; default: 30, 90, 180 and never)",
+    )
+    bt.add_argument(
+        "--step-days",
+        type=int,
+        default=bt_defaults.step_days,
+        help="test window length and spacing between training dates",
+    )
+    bt.add_argument(
+        "--min-train-days",
+        type=int,
+        default=bt_defaults.min_train_days,
+        help="history before the first training window closes",
+    )
+    bt.add_argument(
+        "--train-window-days",
+        type=int,
+        help="train on only the latest N days at each origin (default: all history)",
+    )
+    bt.add_argument(
+        "--retrain-cost",
+        type=float,
+        default=bt_defaults.retrain_cost_usd,
+        metavar="USD",
+        help="cost of training and shipping one model (illustrative default)",
+    )
+    bt.add_argument("--resamples", type=int, default=bt_defaults.n_resamples)
+    bt.add_argument("--seed", type=int, default=bt_defaults.seed)
 
     demo = sub.add_parser(
         "demo",
@@ -778,6 +830,76 @@ def _cmd_monitor(args: argparse.Namespace, parser: argparse.ArgumentParser) -> i
     return 1 if threshold is not None and report.status >= threshold else 0
 
 
+def _parse_cadence(value: str) -> int | None:
+    if value == "never":
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        raise ValueError(
+            f"invalid cadence {value!r}: expected a number of days or 'never'"
+        ) from None
+
+
+def _cmd_backtest(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from chargeback_prediction.backtest import walk_forward
+    from chargeback_prediction.backtest.report import write_artifacts
+
+    try:
+        matrix = FeatureMatrix.read_csv(args.features)
+    except FileNotFoundError:
+        parser.error(f"{args.features} not found; run `cbp features` first")
+    except ValueError as exc:
+        parser.error(str(exc))
+    try:
+        cadences = (
+            tuple(_parse_cadence(c) for c in args.cadences)
+            if args.cadences
+            else BacktestConfig().cadences
+        )
+        config = BacktestConfig(
+            model=ModelKind(args.model),
+            step_days=args.step_days,
+            min_train_days=args.min_train_days,
+            train_window_days=args.train_window_days,
+            cadences=cadences,
+            retrain_cost_usd=args.retrain_cost,
+            n_resamples=args.resamples,
+            seed=args.seed,
+        )
+        report = walk_forward(matrix, config)
+    except ValueError as exc:
+        parser.error(str(exc))
+    paths = write_artifacts(report, args.out)
+
+    first, last = report.windows[0], report.windows[-1]
+    print(
+        f"{config.model.label}: {len(report.windows)} windows of {config.step_days} days, "
+        f"{first.start:%Y-%m-%d} → {last.end:%Y-%m-%d}\n"
+    )
+    print(
+        f"{'cadence':<22}{'models':>7}{'PR-AUC':>8}{'worst z':>9}{'stale':>7}"
+        f"{'net/1k':>9}{'vs. best [95% CI]':>24}"
+    )
+    for r in report.results:
+        d = report.comparisons[r.cadence]
+        vs = (
+            "best"
+            if r.cadence == report.best
+            else f"{d.estimate:+.0f} [{d.low:+.0f}, {d.high:+.0f}]"
+        )
+        mark = " *" if r.cadence == report.recommended else ""
+        print(
+            f"{r.label + mark:<22}{r.retrains:>7}{r.pr_aucs.mean():>8.3f}{r.worst_z:>+9.1f}"
+            f"{report.stale_alerts[r.cadence]:>7}{r.net_savings_per_1k:>9,.0f}{vs:>24}"
+        )
+    print(f"\n{report.headline()}")
+    for note in report.caveats():
+        print(f"caveat: {note}")
+    print(f"wrote {paths['report']}, {paths['metrics'].name}, {paths['figure'].name}")
+    return 0
+
+
 def _cmd_demo(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     import tempfile
 
@@ -838,6 +960,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_serve(args, parser)
     if args.command == "monitor":
         return _cmd_monitor(args, parser)
+    if args.command == "backtest":
+        return _cmd_backtest(args, parser)
     if args.command == "demo":
         return _cmd_demo(args, parser)
     raise AssertionError(f"unhandled command {args.command!r}")  # pragma: no cover
