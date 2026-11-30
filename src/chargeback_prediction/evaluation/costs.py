@@ -206,6 +206,22 @@ def policy_outcome(
     )
 
 
+def row_costs(
+    y_true: npt.ArrayLike, amounts: npt.ArrayLike, blocked: npt.ArrayLike, costs: CostModel
+) -> FloatArray:
+    """Cost of each charge under a set of block decisions.
+
+    Sums to ``policy_outcome(...).total_cost``. Per-row costs let a paired bootstrap resample
+    charges and compare two policies on exactly the same rows.
+    """
+    y, a = _check(y_true, amounts, blocked, "blocked")
+    b = np.asarray(blocked, dtype=np.bool_)
+    out = np.where(y & ~b, costs.chargeback_cost(a), 0.0)
+    out += np.where(~y & b, costs.false_decline_cost(a), 0.0)
+    out += np.where(b, costs.action_cost_usd, 0.0)
+    return np.asarray(out, dtype=np.float64)
+
+
 def expected_cost_decisions(
     probabilities: npt.ArrayLike, amounts: npt.ArrayLike, costs: CostModel
 ) -> BoolArray:
