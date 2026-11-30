@@ -9,6 +9,13 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **`cbp backtest`**: walk-forward (rolling-origin) backtest. Models are retrained at every
+  origin on labels that were final by then. Retraining cadences (monthly, quarterly,
+  half-yearly, never) share fitted models and are compared on PR-AUC, calibration and dollars
+  net of retraining, with a paired, window-stratified bootstrap and a break-even retrain cost.
+  It recommends the least frequent cadence with no staleness alerts that is not demonstrably
+  worse than the best. See `docs/backtest.md` and the generated `docs/backtest/report.md`.
+- `evaluation.row_costs`: per-charge cost of a set of block decisions, for paired comparisons.
 - **`cbp monitor`**: production monitoring on two clocks. Score and per-feature PSI against
   the training window, with a noise floor, are available as soon as traffic arrives. An
   observed-vs-expected dispute z-test runs on matured labels only. `--fail-on` gives scheduled

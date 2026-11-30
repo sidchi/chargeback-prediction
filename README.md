@@ -91,9 +91,10 @@ uv run cbp serve        # 8. the same model over HTTP: /v1/score, /v1/explain, d
 
 Also useful: `cbp reason-codes` (the modeled reason codes), `cbp playbook` (backtest the
 representment rules against ground truth), `cbp evidence` with no id (packet readiness for
-every dispute) and `cbp monitor` (score and feature drift after the training date, plus a
-calibration check once dispute labels mature; see [docs/monitoring.md](docs/monitoring.md)).
-Every command takes `--help`.
+every dispute), `cbp monitor` (score and feature drift after the training date, plus a
+calibration check once dispute labels mature; see [docs/monitoring.md](docs/monitoring.md)) and
+`cbp backtest` (walk-forward retraining and a priced retraining cadence; see
+[docs/backtest.md](docs/backtest.md)). Every command takes `--help`.
 
 ## Architecture
 
@@ -143,6 +144,7 @@ invariants the tests enforce, is in [docs/architecture.md](docs/architecture.md)
 | [docs/representment.md](docs/representment.md) | evidence assembler: requirements per reason code, readiness |
 | [docs/service.md](docs/service.md) | HTTP API, configuration, design notes |
 | [docs/monitoring.md](docs/monitoring.md), [report](docs/monitoring/report.md) | drift (PSI) and label-delayed calibration monitoring; what it finds on the default data |
+| [docs/backtest.md](docs/backtest.md), [report](docs/backtest/report.md) | walk-forward backtest: how the model ages and how often to retrain, priced in dollars |
 | [CHANGELOG.md](CHANGELOG.md) | what shipped in each release |
 
 The sections below go one level deeper into each stage.
@@ -474,6 +476,8 @@ src/chargeback_prediction/   package (src layout, typed: py.typed)
   reasoning/                 representment playbook, LLM interface + clients, prompt, validation
   representment/             evidence requirements per reason code, assembler, response packet
   service/                   FastAPI app, request/response schemas, framework-free Scorer
+  monitoring/                PSI drift, label-delayed calibration test, monitoring report
+  backtest/                  walk-forward retraining backtest, cadence pricing, report
   demo/                      `cbp demo` tour and its asciinema / animated-SVG recorder
   cli.py                     `cbp` command-line entry point
 tests/                       pytest suite
@@ -488,6 +492,8 @@ docs/reasoning.md            LLM reasoning layer: design, guardrails, playbook b
 docs/representment.md        evidence assembler: requirements, readiness, ground-truth check
 docs/representment/          generated example response packets
 docs/service.md              scoring service: endpoints, configuration, design notes
+docs/monitoring.md           drift and calibration monitoring (report in docs/monitoring/)
+docs/backtest.md             walk-forward backtest and retraining cadence (report in docs/backtest/)
 examples/                    sample /v1/score and /v1/explain request bodies (synthetic)
 Dockerfile                   self-contained demo image (trains on synthetic data at build)
 .github/workflows/ci.yml     lint, format, type-check, test; Docker build + smoke test
