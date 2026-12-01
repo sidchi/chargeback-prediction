@@ -9,6 +9,13 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **`cbp benchmark`**: the baseline models on the public Kaggle "Predict Chargeback Frauds"
+  dataset (real, truncated card transactions; downloaded by the user, never committed).
+  Card numbers are pseudonymised as they are read. Features are point-in-time card velocity
+  plus an out-of-fold issuer chargeback rate. The models are compared with an amount-only
+  baseline using bootstrap intervals and cost-weighted decisions, with an optional label gap.
+  Reports hold aggregates only. See `docs/benchmark.md` and `docs/benchmark/report.md`.
+
 - **`cbp backtest`**: walk-forward (rolling-origin) backtest. Models are retrained at every
   origin on labels that were final by then. Retraining cadences (monthly, quarterly,
   half-yearly, never) share fitted models and are compared on PR-AUC, calibration and dollars

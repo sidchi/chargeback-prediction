@@ -6,7 +6,9 @@ An ML + LLM pipeline that scores card-not-present transactions for **chargeback 
 explains each score, and drafts a representment strategy when a dispute does land.
 
 > **All data in this repository is synthetic.** No real cardholder, merchant or employer data is
-> used anywhere — not in code, fixtures, notebooks or docs.
+> used anywhere — not in code, fixtures, notebooks or docs. The one exception is an opt-in
+> benchmark on a public Kaggle dataset ([docs/benchmark.md](docs/benchmark.md)), which you
+> download yourself. It is not committed, and its reports contain aggregates only.
 
 ## The problem
 
@@ -145,6 +147,7 @@ invariants the tests enforce, is in [docs/architecture.md](docs/architecture.md)
 | [docs/service.md](docs/service.md) | HTTP API, configuration, design notes |
 | [docs/monitoring.md](docs/monitoring.md), [report](docs/monitoring/report.md) | drift (PSI) and label-delayed calibration monitoring; what it finds on the default data |
 | [docs/backtest.md](docs/backtest.md), [report](docs/backtest/report.md) | walk-forward backtest: how the model ages and how often to retrain, priced in dollars |
+| [docs/benchmark.md](docs/benchmark.md), [report](docs/benchmark/report.md) | the baselines on a public dataset of real (truncated) card transactions: what transfers from the synthetic data and what doesn't |
 | [CHANGELOG.md](CHANGELOG.md) | what shipped in each release |
 
 The sections below go one level deeper into each stage.
@@ -478,6 +481,7 @@ src/chargeback_prediction/   package (src layout, typed: py.typed)
   service/                   FastAPI app, request/response schemas, framework-free Scorer
   monitoring/                PSI drift, label-delayed calibration test, monitoring report
   backtest/                  walk-forward retraining backtest, cadence pricing, report
+  benchmark/                 Kaggle dataset loader, point-in-time card features, benchmark report
   demo/                      `cbp demo` tour and its asciinema / animated-SVG recorder
   cli.py                     `cbp` command-line entry point
 tests/                       pytest suite
@@ -494,6 +498,7 @@ docs/representment/          generated example response packets
 docs/service.md              scoring service: endpoints, configuration, design notes
 docs/monitoring.md           drift and calibration monitoring (report in docs/monitoring/)
 docs/backtest.md             walk-forward backtest and retraining cadence (report in docs/backtest/)
+docs/benchmark.md            public-dataset benchmark (aggregate report in docs/benchmark/)
 examples/                    sample /v1/score and /v1/explain request bodies (synthetic)
 Dockerfile                   self-contained demo image (trains on synthetic data at build)
 .github/workflows/ci.yml     lint, format, type-check, test; Docker build + smoke test
