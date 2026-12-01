@@ -1,0 +1,219 @@
+{
+  "approve_all_cost": 26796.8925,
+  "dataset": "https://www.kaggle.com/datasets/dmirandaalves/predict-chargeback-frauds-payment",
+  "label_gap_days": 0,
+  "models": [
+    {
+      "at_k": [
+        {
+          "budget": 0.005,
+          "k": 14,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        {
+          "budget": 0.01,
+          "k": 28,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        {
+          "budget": 0.05,
+          "k": 138,
+          "precision": 0.13043478260869565,
+          "recall": 0.10344827586206896
+        }
+      ],
+      "brier": 0.05986402187035599,
+      "ece": 0.04405311171016894,
+      "expected_cost": {
+        "blocked": 0,
+        "chargebacks_blocked": 0,
+        "total_cost": 26796.8925
+      },
+      "features": [
+        "amount"
+      ],
+      "importance": {},
+      "kind": "logreg",
+      "name": "Amount only (logistic regression)",
+      "pr_auc": {
+        "estimate": 0.09507106545356078,
+        "high": 0.11057447236052684,
+        "low": 0.08371959207126582
+      }
+    },
+    {
+      "at_k": [
+        {
+          "budget": 0.005,
+          "k": 14,
+          "precision": 1.0,
+          "recall": 0.08045977011494253
+        },
+        {
+          "budget": 0.01,
+          "k": 28,
+          "precision": 0.9642857142857143,
+          "recall": 0.15517241379310345
+        },
+        {
+          "budget": 0.05,
+          "k": 138,
+          "precision": 0.6956521739130435,
+          "recall": 0.5517241379310345
+        }
+      ],
+      "brier": 0.033578475677642265,
+      "ece": 0.011236500786297749,
+      "expected_cost": {
+        "blocked": 104,
+        "chargebacks_blocked": 81,
+        "total_cost": 19506.662
+      },
+      "features": [
+        "amount",
+        "hour_of_day",
+        "is_night",
+        "is_weekend",
+        "network_visa",
+        "network_mastercard",
+        "card_prior_txns_1h",
+        "card_prior_txns_24h",
+        "card_prior_txns_7d",
+        "card_prior_txns_all",
+        "card_prior_amount_24h",
+        "card_distinct_amounts_24h",
+        "hours_since_prev_card_txn",
+        "same_amount_as_prev",
+        "bin_prior_txns_24h",
+        "bin_chargeback_rate"
+      ],
+      "importance": {
+        "amount": 0.04536290561599636,
+        "bin_chargeback_rate": 0.12728332154055827,
+        "bin_prior_txns_24h": 0.0009914207610682846,
+        "card_distinct_amounts_24h": -0.001852655255308444,
+        "card_prior_amount_24h": -0.005455190274903621,
+        "card_prior_txns_1h": 0.4747087978772111,
+        "card_prior_txns_24h": -0.008363410116398452,
+        "card_prior_txns_7d": 0.0011348388600462389,
+        "card_prior_txns_all": 0.006201917328013051,
+        "hour_of_day": 0.014374542417795167,
+        "hours_since_prev_card_txn": 0.14573278176681473,
+        "is_night": 0.00045732964984301905,
+        "is_weekend": -0.0010173025755599197,
+        "network_mastercard": 0.00012633699092043927,
+        "network_visa": 0.00012633699092043927,
+        "same_amount_as_prev": 0.003557106591838033
+      },
+      "kind": "logreg",
+      "name": "Logistic regression",
+      "pr_auc": {
+        "estimate": 0.6620642637363058,
+        "high": 0.7247267503619417,
+        "low": 0.5959561929240896
+      }
+    },
+    {
+      "at_k": [
+        {
+          "budget": 0.005,
+          "k": 14,
+          "precision": 1.0,
+          "recall": 0.08045977011494253
+        },
+        {
+          "budget": 0.01,
+          "k": 28,
+          "precision": 1.0,
+          "recall": 0.16091954022988506
+        },
+        {
+          "budget": 0.05,
+          "k": 138,
+          "precision": 0.7028985507246377,
+          "recall": 0.5574712643678161
+        }
+      ],
+      "brier": 0.03298696352947466,
+      "ece": 0.013664395752518401,
+      "expected_cost": {
+        "blocked": 95,
+        "chargebacks_blocked": 84,
+        "total_cost": 14556.834499999999
+      },
+      "features": [
+        "amount",
+        "hour_of_day",
+        "is_night",
+        "is_weekend",
+        "network_visa",
+        "network_mastercard",
+        "card_prior_txns_1h",
+        "card_prior_txns_24h",
+        "card_prior_txns_7d",
+        "card_prior_txns_all",
+        "card_prior_amount_24h",
+        "card_distinct_amounts_24h",
+        "hours_since_prev_card_txn",
+        "same_amount_as_prev",
+        "bin_prior_txns_24h",
+        "bin_chargeback_rate"
+      ],
+      "importance": {
+        "amount": 0.019894457473905412,
+        "bin_chargeback_rate": 0.21576147171308144,
+        "bin_prior_txns_24h": 0.0010639913339262508,
+        "card_distinct_amounts_24h": 0.0,
+        "card_prior_amount_24h": 0.01497263447570012,
+        "card_prior_txns_1h": 0.0,
+        "card_prior_txns_24h": 0.0,
+        "card_prior_txns_7d": 0.002502512432637727,
+        "card_prior_txns_all": 0.021122044331951216,
+        "hour_of_day": 0.00399395022804061,
+        "hours_since_prev_card_txn": 0.42952197267341957,
+        "is_night": 0.0,
+        "is_weekend": 0.0006534066788718596,
+        "network_mastercard": 0.0,
+        "network_visa": 0.0006514592213874071,
+        "same_amount_as_prev": 0.0
+      },
+      "kind": "gbm",
+      "name": "Gradient boosting",
+      "pr_auc": {
+        "estimate": 0.6701084512204546,
+        "high": 0.7330255200128846,
+        "low": 0.6080722931901424
+      }
+    }
+  ],
+  "perfect_cost": 17.400000000000002,
+  "pr_auc_gain_vs_amount_only": {
+    "estimate": 0.5750373857668938,
+    "high": 0.6353564199195348,
+    "low": 0.5132569290365279
+  },
+  "split_at": "2015-05-24T00:00:00",
+  "summary": {
+    "cards": 9260,
+    "cards_with_chargeback": 185,
+    "chargebacks": 572,
+    "chargebacks_on_repeat_cards": 504,
+    "first": "2015-05-01T00:01:54",
+    "last": "2015-05-30T23:51:31",
+    "transactions": 11127
+  },
+  "test": {
+    "chargebacks": 174,
+    "chargebacks_without_history": 42,
+    "rows": 2752
+  },
+  "test_days": 7,
+  "train": {
+    "chargebacks": 398,
+    "rows": 8375
+  },
+  "train_end": "2015-05-24T00:00:00",
+  "version": "1.0.0"
+}

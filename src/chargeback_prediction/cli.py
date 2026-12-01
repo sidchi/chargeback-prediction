@@ -13,6 +13,7 @@ Subcommands, in pipeline order:
 ``cbp serve``     run the HTTP scoring service (``/v1/score``, ``/v1/explain``)
 ``cbp monitor``   score/feature drift and label-delayed calibration after the training date
 ``cbp backtest``  walk-forward retraining backtest and a data-backed retraining cadence
+``cbp benchmark`` the baseline models on the public Kaggle chargeback dataset (you download it)
 
 ``cbp demo`` runs all of the above except ``serve`` on a fresh dataset, narrating each step.
 """
@@ -31,6 +32,7 @@ from pathlib import Path
 
 from chargeback_prediction import __version__
 from chargeback_prediction.backtest import BacktestConfig
+from chargeback_prediction.benchmark.run import BenchmarkConfig
 from chargeback_prediction.evaluation.bootstrap import DEFAULT_RESAMPLES
 from chargeback_prediction.evaluation.costs import CostModel
 from chargeback_prediction.evaluation.run import EvaluationConfig
@@ -402,6 +404,30 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     bt.add_argument("--resamples", type=int, default=bt_defaults.n_resamples)
     bt.add_argument("--seed", type=int, default=bt_defaults.seed)
+
+    bm = sub.add_parser(
+        "benchmark",
+        help="Benchmark the baseline models on the public Kaggle chargeback dataset.",
+        description="Run the baseline models on the Kaggle 'Predict Chargeback Frauds' "
+        "dataset (kaggle.com/datasets/dmirandaalves/predict-chargeback-frauds-payment). "
+        "Download and unzip it yourself; it is not redistributed with this repository. "
+        "Reports hold aggregates only (see docs/benchmark.md).",
+    )
+    bm.add_argument("--data", type=Path, required=True, help="path to df.csv from the archive")
+    bm.add_argument(
+        "--out", type=Path, default=Path("artifacts/benchmark"), help="artifact directory"
+    )
+    bm.add_argument(
+        "--test-days", type=int, default=BenchmarkConfig().test_days, help="test window length"
+    )
+    bm.add_argument(
+        "--label-gap-days",
+        type=int,
+        default=0,
+        help="days before the test window left out of training (chargebacks not yet arrived)",
+    )
+    bm.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
+    bm.add_argument("--seed", type=int, default=0)
 
     demo = sub.add_parser(
         "demo",
@@ -900,6 +926,45 @@ def _cmd_backtest(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
     return 0
 
 
+def _cmd_benchmark(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from chargeback_prediction.benchmark import load_transactions, run_benchmark, write_artifacts
+
+    try:
+        transactions = load_transactions(args.data)
+        report = run_benchmark(
+            transactions,
+            BenchmarkConfig(
+                test_days=args.test_days,
+                label_gap_days=args.label_gap_days,
+                n_resamples=args.resamples,
+                seed=args.seed,
+            ),
+        )
+    except FileNotFoundError:
+        parser.error(f"{args.data} not found; download and unzip the Kaggle archive first")
+    except ValueError as exc:  # includes DatasetFormatError
+        parser.error(str(exc))
+    paths = write_artifacts(report, args.out)
+
+    s = report.summary
+    print(
+        f"{s.transactions:,} transactions, {s.cards:,} cards, {s.chargebacks:,} chargebacks "
+        f"({s.chargeback_rate:.1%}), {s.first:%Y-%m-%d} → {s.last:%Y-%m-%d}"
+    )
+    print(
+        f"test window from {report.split_at:%Y-%m-%d}: {report.test_rows:,} rows, "
+        f"{report.test_chargebacks:,} chargebacks\n"
+    )
+    print(f"{'model':<36}{'PR-AUC [95% CI]':>24}{'P@1%':>7}{'saved':>9}")
+    for m in report.models:
+        p1 = next(a.precision for a in m.evaluation.at_k if a.budget == 0.01)
+        saved = m.expected_cost.savings_vs(report.approve_all) / report.approve_all.total_cost
+        print(f"{m.name:<36}{m.pr_auc.format():>24}{p1:>7.0%}{saved:>9.0%}")
+    print(f"\n{report.best.name} vs. amount only: PR-AUC {report.pr_auc_gain.format('+.3f')}")
+    print(f"wrote {paths['report']}, {paths['json'].name}")
+    return 0
+
+
 def _cmd_demo(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     import tempfile
 
@@ -956,6 +1021,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_playbook(args, parser)
     if args.command == "evidence":
         return _cmd_evidence(args, parser)
+    if args.command == "benchmark":
+        return _cmd_benchmark(args, parser)
     if args.command == "serve":
         return _cmd_serve(args, parser)
     if args.command == "monitor":

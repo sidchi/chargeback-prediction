@@ -1,5 +1,5 @@
 # Roadmap — chargeback-prediction
-ML + LLM pipeline that scores card transactions for dispute risk and explains each score. All data is synthetic. No real cardholder or employer data, ever. Each item is one PR. The daily pipeline takes the first unchecked item.
+ML + LLM pipeline that scores card transactions for dispute risk and explains each score. All data is synthetic. No real cardholder or employer data, ever. The one exception, added at Sid's request, is an opt-in benchmark on the public Kaggle "Predict Chargeback Frauds" dataset: it is downloaded by the user, never committed, and only aggregate results are published. Each item is one PR. The daily pipeline takes the first unchecked item.
 - [x] 1. Scaffold: Python 3.12, uv/poetry, ruff, pytest, GitHub Actions CI, README with problem statement and architecture sketch
 - [x] 2. Synthetic data generator: transactions, subscriptions, customers, and disputes with realistic reason codes (Visa 10.4, 13.1, 13.2; Mastercard 4837, 4853) and fraud/friendly-fraud patterns
 - [x] 3. Feature pipeline: velocity, account age, card-on-file updates, retry history, geo/BIN mismatch, prior disputes; documented feature table
@@ -23,3 +23,4 @@ v1.0 scores, explains and argues disputes on one static snapshot. Phase 2 makes 
 - [ ] 17. Representment win-rate model: synthetic representment outcomes in the generator, a model of win probability from reason code and packet evidence, and fight/accept decisions by expected recovery net of fees
 - [ ] 18. Segment robustness: PR-AUC, calibration and cost by network, BIN country, plan and tenure with bootstrap intervals; worst-segment section in the model card and per-segment checks in `cbp monitor`
 - [ ] 19. Scoring performance: vectorised batch feature pipeline and a `/v1/score:batch` endpoint, latency benchmark (p50/p99) with a budget enforced in CI
+- [x] 20. Public-data benchmark (taken out of order at Sid's request): `cbp benchmark` on the Kaggle "Predict Chargeback Frauds" dataset (downloaded by the user, not redistributed): loader that pseudonymises cards on read, point-in-time card-velocity features, leakage-safe out-of-fold BIN risk, the baseline models against an amount-only model with bootstrap intervals and cost-weighted decisions, an aggregates-only report, and a write-up of what transfers from the synthetic data
