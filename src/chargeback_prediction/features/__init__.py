@@ -12,6 +12,7 @@ from chargeback_prediction.features.pipeline import (
 )
 from chargeback_prediction.features.spec import (
     FEATURE_NAMES,
+    FEATURE_SPEC_VERSION,
     FEATURES,
     HISTORY_CAP_DAYS,
     FeatureGroup,
@@ -23,6 +24,7 @@ from chargeback_prediction.features.spec import (
 __all__ = [
     "FEATURES",
     "FEATURE_NAMES",
+    "FEATURE_SPEC_VERSION",
     "HISTORY_CAP_DAYS",
     "LABEL_COLUMNS",
     "FeatureGroup",

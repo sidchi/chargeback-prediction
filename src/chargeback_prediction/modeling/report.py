@@ -102,6 +102,7 @@ def report_to_dict(report: BaselineReport) -> dict[str, Any]:
             "test_disputes": int(s.test.y.sum()),
             "train_end": s.train_end.isoformat(),
             "cutoff": s.cutoff.isoformat(),
+            "test_fraction": report.config.test_fraction,
             "label_gap_days": report.config.label_gap_days,
             "dropped_in_gap": s.dropped_in_gap,
             "dropped_immature": s.dropped_immature,

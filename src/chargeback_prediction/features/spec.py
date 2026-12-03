@@ -206,6 +206,15 @@ FEATURES: tuple[FeatureSpec, ...] = (
 
 FEATURE_NAMES: tuple[str, ...] = tuple(f.name for f in FEATURES)
 
+FEATURE_SPEC_VERSION = 1
+"""Bump when a feature's *computation* changes but its name and kind do not.
+
+Renaming, reordering, adding or removing a feature already changes the model registry's
+feature-spec fingerprint. A semantic change (say, ``attempts_24h`` becoming a 48-hour window)
+does not, so it must be declared here; otherwise a model trained on the old definition would
+be served against the new one without complaint.
+"""
+
 
 def render_feature_table() -> str:
     """Render the catalog as the Markdown document committed at ``docs/features.md``."""
