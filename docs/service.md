@@ -42,6 +42,8 @@ Command-line flags win; anything unset falls back to the environment.
 | `CBP_BACKGROUND_SIZE` | | `300` | training rows in the SHAP background |
 | `CBP_LLM_BASE_URL`, `CBP_LLM_MODEL` | | unset | OpenAI-compatible server for rationales; unset means the offline mock |
 | `CBP_LLM_API_KEY` | | unset | bearer token for that server |
+| `CBP_REGISTRY` | `--registry` | unset | serve the registry's champion (overrides `CBP_MODELS_DIR`/`CBP_MODEL`) and shadow-score its challenger; see [registry.md](registry.md) |
+| `CBP_SHADOW_LOG` | | `<registry>/shadow.jsonl` | where shadow records are appended |
 
 ## Example
 
@@ -108,7 +110,8 @@ business policy that changes faster than the model, so thresholds stay with the 
 
 **Every response names its model.** `model_id` is the model kind plus a SHA-256 prefix of the
 artifact, so a score in an audit log can be traced to the exact model even after a retrain
-overwrites the artifact directory.
+overwrites the artifact directory. Served from a registry, `GET /v1/model` also reports the
+registry version and the shadow challenger with its record and failure counts.
 
 **Explanations agree with the offline reports.** The SHAP background is sampled from the
 training window with the same split and seed as `cbp explain`, so `/v1/explain` and the

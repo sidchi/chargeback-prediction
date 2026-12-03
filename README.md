@@ -96,7 +96,9 @@ representment rules against ground truth), `cbp evidence` with no id (packet rea
 every dispute), `cbp monitor` (score and feature drift after the training date, plus a
 calibration check once dispute labels mature; see [docs/monitoring.md](docs/monitoring.md)) and
 `cbp backtest` (walk-forward retraining and a priced retraining cadence; see
-[docs/backtest.md](docs/backtest.md)). Every command takes `--help`.
+[docs/backtest.md](docs/backtest.md)) and `cbp registry` (versioned models, a champion/challenger
+promotion gate priced in dollars, rollback and shadow scoring; see
+[docs/registry.md](docs/registry.md)). Every command takes `--help`.
 
 ## Architecture
 
@@ -147,6 +149,7 @@ invariants the tests enforce, is in [docs/architecture.md](docs/architecture.md)
 | [docs/service.md](docs/service.md) | HTTP API, configuration, design notes |
 | [docs/monitoring.md](docs/monitoring.md), [report](docs/monitoring/report.md) | drift (PSI) and label-delayed calibration monitoring; what it finds on the default data |
 | [docs/backtest.md](docs/backtest.md), [report](docs/backtest/report.md) | walk-forward backtest: how the model ages and how often to retrain, priced in dollars |
+| [docs/registry.md](docs/registry.md) | model registry: verified versions, promotion gate on paired-bootstrap savings, shadow scoring, rollback |
 | [docs/benchmark.md](docs/benchmark.md), [report](docs/benchmark/report.md) | the baselines on a public dataset of real (truncated) card transactions: what transfers from the synthetic data and what doesn't |
 | [CHANGELOG.md](CHANGELOG.md) | what shipped in each release |
 
@@ -422,7 +425,7 @@ Full write-up with request/response examples: [docs/service.md](docs/service.md)
 |---|---|
 | `POST /v1/score` | dispute probability and relative risk for up to 1,000 transactions |
 | `POST /v1/explain` | one transaction: exact SHAP factors and summary; with `reason_code`, also the representment rationale and strategy |
-| `GET /v1/model` | loaded model id, feature order, typical-transaction baseline |
+| `GET /v1/model` | loaded model id, feature order, typical-transaction baseline, shadow challenger |
 | `GET /health`, `/docs` | health check, interactive OpenAPI docs |
 
 - **Feature vectors in, probabilities out.** Features are point-in-time history aggregates, so
@@ -432,6 +435,11 @@ Full write-up with request/response examples: [docs/service.md](docs/service.md)
   test pins the schema to the feature catalog: a missing feature is a 422, never a silent zero.
 - **Traceable.** Every response carries `model_id` (kind + artifact hash), and `/v1/explain`
   reproduces `cbp explain` exactly for the same transaction.
+- **Champion answers, challenger shadows.** With `--registry` the service loads the registry's
+  champion after checking its hash and feature-spec fingerprint, and scores every `/v1/score`
+  batch with the challenger *after* responding. Promotion goes through a gate that requires the
+  lower bound of a paired-bootstrap dollar saving to clear a margin
+  ([docs/registry.md](docs/registry.md)).
 - **Fails at deploy, not at request.** The model and SHAP background load once at startup; CPU
   work runs in sync endpoints on the thread pool, and the LLM is only on the `/v1/explain` path
   with a deterministic fallback.
@@ -478,7 +486,8 @@ src/chargeback_prediction/   package (src layout, typed: py.typed)
   explain/                   exact SHAP (linear + tree), top-factor summaries, explain report
   reasoning/                 representment playbook, LLM interface + clients, prompt, validation
   representment/             evidence requirements per reason code, assembler, response packet
-  service/                   FastAPI app, request/response schemas, framework-free Scorer
+  service/                   FastAPI app, request/response schemas, framework-free Scorer, shadow runner
+  registry/                  versioned model store, feature-spec fingerprint, promotion gate, shadow log
   monitoring/                PSI drift, label-delayed calibration test, monitoring report
   backtest/                  walk-forward retraining backtest, cadence pricing, report
   benchmark/                 Kaggle dataset loader, point-in-time card features, benchmark report
@@ -499,6 +508,7 @@ docs/service.md              scoring service: endpoints, configuration, design n
 docs/monitoring.md           drift and calibration monitoring (report in docs/monitoring/)
 docs/backtest.md             walk-forward backtest and retraining cadence (report in docs/backtest/)
 docs/benchmark.md            public-dataset benchmark (aggregate report in docs/benchmark/)
+docs/registry.md             model registry, champion/challenger promotion gate, shadow scoring
 examples/                    sample /v1/score and /v1/explain request bodies (synthetic)
 Dockerfile                   self-contained demo image (trains on synthetic data at build)
 .github/workflows/ci.yml     lint, format, type-check, test; Docker build + smoke test

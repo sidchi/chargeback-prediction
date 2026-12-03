@@ -118,7 +118,8 @@ These hold across module boundaries, and each has a test that fails if it breaks
 |---|---|
 | Synthetic generator | Event streams from the payment gateway, CRM and dispute feeds from the acquirer |
 | Feature table built in batch | Feature store with the same point-in-time definitions, online and offline |
-| Two baselines, fixed hyper-parameters | Cross-validated tuning, champion/challenger |
+| Two baselines, fixed hyper-parameters | Cross-validated tuning |
+| File-backed registry with a cost-based promotion gate and shadow scoring ([registry.md](registry.md)) | The same gate and shadow log over a managed registry (MLflow, SageMaker, Vertex AI) with compare-and-set aliases |
 | `cbp monitor` batch report ([monitoring.md](monitoring.md)) | The same PSI and calibration checks on a schedule, per segment, with alert routing |
 | Retraining cadence chosen by `cbp backtest` ([backtest.md](backtest.md)) | A scheduled retrain at that cadence, plus an event-driven one when monitoring alerts, gated by champion/challenger |
 | Mock LLM by default | Hosted or self-hosted model behind the same `LLMClient` interface, with prompt and reply logging |

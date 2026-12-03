@@ -9,6 +9,24 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **`cbp registry`**: a model registry with champion/challenger promotion. `register` copies a
+  `cbp train` model into an immutable version with its SHA-256, feature-spec fingerprint and
+  training window. Registering the same bytes twice returns the same version. `promote` scores
+  champion and challenger on matured traffic after both training cutoffs, and promotes only if
+  the lower bound of a paired, label-stratified bootstrap of the expected-cost saving clears a
+  margin. It exits 1 otherwise, so a scheduled job can branch on it. `rollback` restores the
+  previous champion, and every alias move is written to an append-only audit log with its gate
+  result. Loading refuses an artifact whose hash or feature fingerprint does not match.
+  See `docs/registry.md`.
+- **Shadow scoring**: `cbp serve --registry` (or `CBP_REGISTRY`) serves the champion and scores
+  each `/v1/score` batch with the challenger after the response is sent. A challenger failure
+  never fails a request. Records go to a JSONL log, `cbp registry shadow-report` summarises
+  score drift and flipped decisions, and `GET /v1/model` reports the challenger with its
+  record and failure counts.
+- `FEATURE_SPEC_VERSION`: bump it when a feature's computation changes under the same name, so
+  models trained on the old definition stop loading.
+- `metrics.json` from `cbp train` now records the split's `test_fraction`.
+
 - **`cbp benchmark`**: the baseline models on the public Kaggle "Predict Chargeback Frauds"
   dataset (real, truncated card transactions; downloaded by the user, never committed).
   Card numbers are pseudonymised as they are read. Features are point-in-time card velocity
