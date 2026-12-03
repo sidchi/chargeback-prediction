@@ -1,5 +1,9 @@
 """FastAPI app: ``/v1/score``, ``/v1/explain``, ``/v1/model`` and ``/health``.
 
+With a model registry (``CBP_REGISTRY``), the service answers with the registry's champion and,
+if a challenger is set, shadow-scores every ``/v1/score`` batch with it after the response is
+sent (see ``docs/registry.md``).
+
 Run it with ``cbp serve`` (or ``uvicorn --factory chargeback_prediction.service.app:create_app``).
 Interactive OpenAPI docs are served at ``/docs``; the raw schema at ``/openapi.json``.
 
@@ -17,7 +21,7 @@ from pathlib import Path
 from typing import Annotated
 
 import numpy as np
-from fastapi import Depends, FastAPI, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Request
 
 from chargeback_prediction import __version__
 from chargeback_prediction.explain.factors import TransactionExplanation, format_value
@@ -25,6 +29,12 @@ from chargeback_prediction.explain.run import DEFAULT_BACKGROUND_SIZE
 from chargeback_prediction.modeling import ModelKind
 from chargeback_prediction.reasoning.llm import LLMClient, MockLLM, OpenAICompatibleClient
 from chargeback_prediction.reasoning.run import parse_reason_code
+from chargeback_prediction.registry import (
+    JsonlShadowSink,
+    ModelRegistry,
+    RegistryError,
+    ShadowSink,
+)
 from chargeback_prediction.service.schemas import (
     ExplainRequest,
     ExplainResponse,
@@ -35,8 +45,10 @@ from chargeback_prediction.service.schemas import (
     Score,
     ScoreRequest,
     ScoreResponse,
+    ShadowInfo,
 )
-from chargeback_prediction.service.scorer import Scorer
+from chargeback_prediction.service.scorer import Scorer, ShadowScorer
+from chargeback_prediction.service.shadow import ShadowRunner
 
 ENV_PREFIX = "CBP_"
 
@@ -54,11 +66,17 @@ class Settings:
     """Unset: the deterministic mock LLM. Set: any OpenAI-compatible chat-completions server."""
     llm_model: str | None = None
     llm_api_key: str | None = None
+    registry: Path | None = None
+    """Set: serve the registry's champion (``models_dir`` and ``model`` are ignored) and
+    shadow-score its challenger, if any."""
+    shadow_log: Path | None = None
+    """JSONL file for shadow records; defaults to ``<registry>/shadow.jsonl``."""
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
         """``CBP_MODELS_DIR``, ``CBP_FEATURES``, ``CBP_MODEL``, ``CBP_BACKGROUND_SIZE``,
-        ``CBP_LLM_BASE_URL``, ``CBP_LLM_MODEL``, ``CBP_LLM_API_KEY``.
+        ``CBP_LLM_BASE_URL``, ``CBP_LLM_MODEL``, ``CBP_LLM_API_KEY``, ``CBP_REGISTRY``,
+        ``CBP_SHADOW_LOG``.
 
         Raises:
             ValueError: for an unknown model kind or a non-integer background size.
@@ -77,6 +95,8 @@ class Settings:
             llm_base_url=get("LLM_BASE_URL"),
             llm_model=get("LLM_MODEL"),
             llm_api_key=get("LLM_API_KEY"),
+            registry=Path(r) if (r := get("REGISTRY")) else None,
+            shadow_log=Path(p) if (p := get("SHADOW_LOG")) else None,
         )
 
     def llm_client(self) -> LLMClient:
@@ -92,6 +112,26 @@ class Settings:
         return OpenAICompatibleClient(self.llm_base_url, self.llm_model, api_key=self.llm_api_key)
 
     def load_scorer(self) -> Scorer:
+        """The model that answers requests: the registry champion, or ``models_dir``/``model``.
+
+        Raises:
+            FileNotFoundError: if an artifact or the feature table is missing.
+            RegistryError: if the registry has no champion or its artifact fails verification.
+        """
+        if self.registry is not None:
+            registry = ModelRegistry(self.registry)
+            champion = registry.champion()
+            if champion is None:
+                raise RegistryError(
+                    f"{self.registry} has no champion; run `cbp registry register` first"
+                )
+            return Scorer.from_registry(
+                registry,
+                self.features,
+                champion,
+                background_size=self.background_size,
+                llm=self.llm_client(),
+            )
         return Scorer.from_artifacts(
             self.models_dir,
             self.features,
@@ -99,6 +139,22 @@ class Settings:
             background_size=self.background_size,
             llm=self.llm_client(),
         )
+
+    def load_shadow(self) -> tuple[ShadowScorer, ShadowSink] | None:
+        """The registry's challenger and where its shadow scores go, if there is one.
+
+        Raises:
+            RegistryError: if the challenger's artifact fails verification. Refusing to start
+                is deliberate: a challenger that cannot load would also fail at promotion.
+        """
+        if self.registry is None:
+            return None
+        registry = ModelRegistry(self.registry)
+        challenger = registry.challenger()
+        if challenger is None:
+            return None
+        sink = JsonlShadowSink(self.shadow_log or self.registry / "shadow.jsonl")
+        return ShadowScorer.from_registry(registry, challenger), sink
 
 
 def get_scorer(request: Request) -> Scorer:
@@ -124,18 +180,32 @@ def _factors(explanation: TransactionExplanation) -> list[FactorOut]:
     ]
 
 
-def create_app(scorer: Scorer | None = None, settings: Settings | None = None) -> FastAPI:
+def create_app(
+    scorer: Scorer | None = None,
+    settings: Settings | None = None,
+    *,
+    shadow: tuple[ShadowScorer, ShadowSink] | None = None,
+) -> FastAPI:
     """Build the app.
 
-    Pass a ready ``scorer`` (tests, embedding) or let the app load one at startup from
-    ``settings`` (default: :meth:`Settings.from_env`). Loading at startup rather than per
-    request means a missing or broken model fails the deploy's health check, not a customer
-    request.
+    Pass a ready ``scorer`` (and optionally a ``shadow`` challenger with its sink) for tests
+    and embedding, or let the app load both at startup from ``settings`` (default:
+    :meth:`Settings.from_env`). Loading at startup rather than per request means a missing or
+    broken model fails the deploy's health check, not a customer request.
     """
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.scorer = scorer or (settings or Settings.from_env()).load_scorer()
+        if scorer is not None:
+            app.state.scorer, challenger = scorer, shadow
+        else:
+            cfg = settings or Settings.from_env()
+            app.state.scorer, challenger = cfg.load_scorer(), cfg.load_shadow()
+        app.state.shadow = (
+            ShadowRunner(challenger[0], challenger[1], app.state.scorer.feature_names)
+            if challenger is not None
+            else None
+        )
         yield
 
     app = FastAPI(
@@ -156,8 +226,21 @@ def create_app(scorer: Scorer | None = None, settings: Settings | None = None) -
         return Health(status="ok")
 
     @app.get("/v1/model", tags=["model"])
-    def model_info(scorer: ScorerDep) -> ModelInfo:
-        """The loaded model, its expected feature order and the typical-transaction baseline."""
+    def model_info(request: Request, scorer: ScorerDep) -> ModelInfo:
+        """The loaded model, its expected feature order and the typical-transaction baseline,
+        plus the shadow challenger, if any."""
+        runner: ShadowRunner | None = request.app.state.shadow
+        shadow_info = (
+            ShadowInfo(
+                model_id=runner.challenger.model_id,
+                kind=runner.challenger.kind.value,
+                registry_version=runner.challenger.registry_version,
+                records_written=runner.records_written,
+                failures=runner.failures,
+            )
+            if runner is not None
+            else None
+        )
         return ModelInfo(
             model_id=scorer.model_id,
             kind=scorer.kind.value,
@@ -167,15 +250,26 @@ def create_app(scorer: Scorer | None = None, settings: Settings | None = None) -
             background_rows=len(scorer.background),
             llm_provider=scorer.llm_provider,
             version=__version__,
+            registry_version=scorer.registry_version,
+            shadow=shadow_info,
         )
 
     @app.post("/v1/score", tags=["scoring"])
-    def score(body: ScoreRequest, scorer: ScorerDep) -> ScoreResponse:
-        """Dispute probability for a batch of up to 1,000 transactions."""
+    def score(
+        body: ScoreRequest, scorer: ScorerDep, request: Request, background: BackgroundTasks
+    ) -> ScoreResponse:
+        """Dispute probability for a batch of up to 1,000 transactions.
+
+        Always the champion's scores. A shadow challenger scores the same batch after the
+        response is sent; its scores are logged, never returned."""
         X = np.array(
             [t.features.vector(scorer.feature_names) for t in body.transactions], dtype=np.float64
         )
         probabilities = scorer.score(X)
+        runner: ShadowRunner | None = request.app.state.shadow
+        if runner is not None:
+            ids = [t.transaction_id for t in body.transactions]
+            background.add_task(runner.run, X, ids, probabilities, scorer.model_id)
         base = scorer.baseline_probability
         return ScoreResponse(
             model_id=scorer.model_id,

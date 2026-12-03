@@ -31,6 +31,7 @@ from chargeback_prediction.reason_codes import ReasonCode
 from chargeback_prediction.reasoning.llm import LLMClient, MockLLM
 from chargeback_prediction.reasoning.prompt import DisputeContext
 from chargeback_prediction.reasoning.reasoner import RiskRationale, RiskReasoner, feature_values
+from chargeback_prediction.registry import ModelRegistry, ModelVersion
 
 FloatArray = npt.NDArray[np.float64]
 
@@ -58,6 +59,8 @@ class Scorer:
     reasoner: RiskReasoner = field(repr=False)
     llm_provider: str
     feature_names: tuple[str, ...] = FEATURE_NAMES
+    registry_version: str | None = None
+    """Registry version (``v0003``) when loaded from a model registry."""
 
     @classmethod
     def build(
@@ -68,6 +71,7 @@ class Scorer:
         *,
         model_id: str,
         llm: LLMClient | None = None,
+        registry_version: str | None = None,
     ) -> Scorer:
         """Validate the pieces and fail fast if the model cannot be explained.
 
@@ -93,6 +97,7 @@ class Scorer:
             baseline_probability=float(predict_risk(model, background).mean()),
             reasoner=RiskReasoner(client),
             llm_provider=client.name,
+            registry_version=registry_version,
         )
 
     @classmethod
@@ -129,6 +134,43 @@ class Scorer:
             llm=llm,
         )
 
+    @classmethod
+    def from_registry(
+        cls,
+        registry: ModelRegistry,
+        features_csv: Path,
+        version: ModelVersion,
+        *,
+        background_size: int = DEFAULT_BACKGROUND_SIZE,
+        seed: int = 0,
+        llm: LLMClient | None = None,
+    ) -> Scorer:
+        """Load a registered version, verifying its hash and feature spec first.
+
+        The SHAP background is drawn from the version's own training window (its recorded
+        test fraction and label gap), not today's defaults.
+
+        Raises:
+            FileNotFoundError: if the feature table is missing.
+            RegistryError: if the artifact fails its integrity or feature-spec check.
+        """
+        model = registry.load(version.version)
+        matrix = FeatureMatrix.read_csv(features_csv)
+        split = time_split(
+            matrix,
+            test_fraction=version.window.test_fraction,
+            label_gap_days=version.window.label_gap_days,
+        )
+        background = background_sample(split.train, background_size, seed=seed)
+        return cls.build(
+            model,
+            version.kind,
+            background,
+            model_id=version.model_id,
+            llm=llm,
+            registry_version=version.version,
+        )
+
     def score(self, X: FloatArray) -> FloatArray:
         """Dispute probability per row, in one vectorised call."""
         return predict_risk(self.model, np.asarray(X, dtype=np.float64))
@@ -157,3 +199,29 @@ class Scorer:
             features=feature_values(self.feature_names, row),
         )
         return self.reasoner.reason(context)
+
+
+@dataclass(frozen=True, slots=True)
+class ShadowScorer:
+    """A challenger that scores the same traffic as the champion but never answers a request.
+
+    It needs no SHAP background or reasoner: it is never asked to explain anything.
+    """
+
+    model: Classifier = field(repr=False)
+    kind: ModelKind
+    model_id: str
+    registry_version: str | None = None
+
+    @classmethod
+    def from_registry(cls, registry: ModelRegistry, version: ModelVersion) -> ShadowScorer:
+        """Load a registered challenger, verifying its hash and feature spec first."""
+        return cls(
+            model=registry.load(version.version),
+            kind=version.kind,
+            model_id=version.model_id,
+            registry_version=version.version,
+        )
+
+    def score(self, X: FloatArray) -> FloatArray:
+        return predict_risk(self.model, np.asarray(X, dtype=np.float64))
