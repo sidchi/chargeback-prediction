@@ -183,6 +183,16 @@ class ExplainResponse(BaseModel):
     rationale: RationaleOut | None = None
 
 
+class ShadowInfo(BaseModel):
+    """The challenger shadow-scoring ``/v1/score`` traffic. Its scores are never returned."""
+
+    model_id: str
+    kind: str
+    registry_version: str | None
+    records_written: int = Field(description="Shadow records written since startup.")
+    failures: int = Field(description="Batches the challenger failed to score since startup.")
+
+
 class ModelInfo(BaseModel):
     model_id: str
     kind: str
@@ -192,6 +202,10 @@ class ModelInfo(BaseModel):
     background_rows: int
     llm_provider: str
     version: str
+    registry_version: str | None = Field(
+        default=None, description="Registry version of the champion, when served from one."
+    )
+    shadow: ShadowInfo | None = None
 
 
 class Health(BaseModel):

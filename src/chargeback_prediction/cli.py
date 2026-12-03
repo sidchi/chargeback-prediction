@@ -10,6 +10,7 @@ Subcommands, in pipeline order:
 ``cbp reason``    risk rationale and representment strategy for disputed transactions
 ``cbp playbook``  backtest the representment playbook against the synthetic ground truth
 ``cbp evidence``  assemble representment evidence and a draft response packet per dispute
+``cbp registry``  versioned models, champion/challenger promotion gate, rollback, shadow report
 ``cbp serve``     run the HTTP scoring service (``/v1/score``, ``/v1/explain``)
 ``cbp monitor``   score/feature drift and label-delayed calibration after the training date
 ``cbp backtest``  walk-forward retraining backtest and a data-backed retraining cadence
@@ -29,6 +30,7 @@ import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from chargeback_prediction import __version__
 from chargeback_prediction.backtest import BacktestConfig
@@ -44,6 +46,9 @@ from chargeback_prediction.monitoring.monitor import MonitorConfig
 from chargeback_prediction.reason_codes import all_reason_codes
 from chargeback_prediction.representment import DEFAULT_RESPONSE_DAYS
 from chargeback_prediction.synthetic import GeneratorConfig, generate, read_dataset, write_dataset
+
+if TYPE_CHECKING:
+    from chargeback_prediction.registry import ModelRegistry
 
 API_KEY_ENV = "CBP_LLM_API_KEY"
 """Environment variable holding the API key for ``--provider openai-compatible``."""
@@ -316,6 +321,13 @@ def _build_parser() -> argparse.ArgumentParser:
     srv.add_argument(
         "--model", choices=[k.value for k in ModelKind], help="model to serve [CBP_MODEL]"
     )
+    srv.add_argument(
+        "--registry",
+        type=Path,
+        help="serve this registry's champion and shadow-score its challenger [CBP_REGISTRY]",
+    )
+
+    _add_registry_parser(sub)
 
     mon_defaults = MonitorConfig()
     mon = sub.add_parser(
@@ -444,6 +456,214 @@ def _build_parser() -> argparse.ArgumentParser:
         "--record", type=Path, metavar="DIR", help="write demo.cast, demo.svg, transcript.txt"
     )
     return parser
+
+
+DEFAULT_REGISTRY = Path("artifacts/registry")
+
+
+def _add_registry_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    from chargeback_prediction.registry import GateConfig
+
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "--registry",
+        type=Path,
+        default=Path(os.environ.get("CBP_REGISTRY") or DEFAULT_REGISTRY),
+        help=f"registry directory [CBP_REGISTRY, default {DEFAULT_REGISTRY}]",
+    )
+    reg = sub.add_parser(
+        "registry",
+        help="Versioned models with champion/challenger aliases, a promotion gate and rollback.",
+        description="See docs/registry.md. Typical flow: `cbp train`, then `register` (the first "
+        "version becomes champion, later ones challenger), serve with --registry to shadow-score "
+        "the challenger, and `promote` once matured labels show it saves money.",
+    )
+    rsub = reg.add_subparsers(dest="registry_command", required=True)
+
+    r = rsub.add_parser(
+        "register",
+        parents=[common],
+        help="Add a `cbp train` model as a new version (champion if none, else challenger).",
+    )
+    r.add_argument(
+        "--models", type=Path, default=Path("artifacts/baseline"), help="`cbp train` output dir"
+    )
+    r.add_argument("--model", choices=[k.value for k in ModelKind], default=ModelKind.LOGREG.value)
+    r.add_argument(
+        "--no-challenger",
+        action="store_true",
+        help="register only; leave the champion and challenger aliases alone",
+    )
+
+    rsub.add_parser("list", parents=[common], help="List versions and aliases.")
+
+    gate = GateConfig()
+    pr = rsub.add_parser(
+        "promote",
+        parents=[common],
+        help="Run the promotion gate (paired bootstrap of cost savings) and promote on a pass.",
+        description="Exit code 0 when the challenger was (or, with --dry-run, would be) "
+        "promoted, 1 when the gate rejected it or lacked data, so a scheduled job can branch.",
+    )
+    pr.add_argument(
+        "--features",
+        type=Path,
+        default=Path("data/features.csv"),
+        help="feature table with matured labels after the training cutoff",
+    )
+    pr.add_argument("--version", help="version to promote (default: the challenger)")
+    pr.add_argument(
+        "--min-savings",
+        type=float,
+        default=gate.min_savings_per_1k,
+        help="required lower bound on savings, $ per 1,000 charges",
+    )
+    pr.add_argument(
+        "--level", type=float, default=gate.level, help="confidence level of the saving interval"
+    )
+    pr.add_argument("--min-disputes", type=int, default=gate.min_disputes)
+    pr.add_argument("--resamples", type=int, default=gate.n_resamples)
+    pr.add_argument("--seed", type=int, default=gate.seed)
+    pr.add_argument("--dry-run", action="store_true", help="evaluate the gate, change nothing")
+    pr.add_argument(
+        "--force",
+        action="store_true",
+        help="promote even if the gate does not pass (recorded in the audit log)",
+    )
+    pr.add_argument("--json", action="store_true", help="print the gate result as JSON")
+
+    rsub.add_parser(
+        "rollback", parents=[common], help="Restore the champion the last promotion replaced."
+    )
+
+    sh = rsub.add_parser(
+        "shadow-report",
+        parents=[common],
+        help="Summarise shadow scores: score drift and decisions that would flip.",
+    )
+    sh.add_argument("--log", type=Path, help="shadow JSONL (default: <registry>/shadow.jsonl)")
+
+
+def _cmd_registry(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from chargeback_prediction.registry import ModelRegistry, RegistryError
+
+    registry = ModelRegistry(args.registry)
+    try:
+        if args.registry_command == "register":
+            return _registry_register(registry, args)
+        if args.registry_command == "list":
+            return _registry_list(registry)
+        if args.registry_command == "promote":
+            return _registry_promote(registry, args, parser)
+        if args.registry_command == "rollback":
+            restored = registry.rollback()
+            print(f"champion is now {restored.version} ({restored.model_id})")
+            return 0
+        if args.registry_command == "shadow-report":
+            return _registry_shadow_report(registry, args, parser)
+    except FileNotFoundError as exc:
+        parser.error(f"{exc.filename or exc} not found")
+    except (RegistryError, ValueError) as exc:
+        parser.error(str(exc))
+    raise AssertionError(f"unhandled command {args.registry_command!r}")  # pragma: no cover
+
+
+def _registry_register(registry: ModelRegistry, args: argparse.Namespace) -> int:
+    kind = ModelKind(args.model)
+    mv, created = registry.register_training_output(args.models, kind)
+    verb = "registered" if created else "already registered as"
+    print(f"{verb} {mv.version}  {mv.model_id}  features {mv.feature_fingerprint}")
+    if args.no_challenger:
+        return 0
+    champion = registry.champion()
+    if champion is None:
+        registry.promote(mv.version)
+        print(f"{mv.version} is the first champion")
+    elif champion.version == mv.version:
+        print(f"{mv.version} is already the champion")
+    else:
+        current = registry.challenger()
+        if current is None or current.version != mv.version:
+            registry.set_challenger(mv.version)
+        print(f"{mv.version} is the challenger to {champion.version}")
+    return 0
+
+
+def _registry_list(registry: ModelRegistry) -> int:
+    versions = registry.versions()
+    if not versions:
+        print(f"{registry.root} is empty; run `cbp registry register`")
+        return 0
+    roles = {v: a for a, v in registry.aliases().items()}
+    print(f"{'version':<9}{'model':<22}{'features':<18}{'cutoff':<12}{'PR-AUC':>8}  alias")
+    for mv in versions:
+        pr_auc = mv.metrics.get("pr_auc")
+        print(
+            f"{mv.version:<9}{mv.model_id:<22}{mv.feature_fingerprint:<18}"
+            f"{mv.window.cutoff:%Y-%m-%d}  "
+            f"{f'{pr_auc:.3f}' if pr_auc is not None else '—':>8}  {roles.get(mv.version, '')}"
+        )
+    return 0
+
+
+def _registry_promote(
+    registry: ModelRegistry, args: argparse.Namespace, parser: argparse.ArgumentParser
+) -> int:
+    from chargeback_prediction.registry import GateConfig, RegistryError, evaluate_promotion
+
+    champion = registry.champion()
+    candidate = registry.get(args.version) if args.version else registry.challenger()
+    if candidate is None:
+        raise RegistryError("no challenger set; pass --version or register a new model")
+    if champion is None:
+        raise RegistryError("no champion yet; `cbp registry register` promotes the first model")
+    if candidate.version == champion.version:
+        raise RegistryError(f"{candidate.version} is already the champion")
+    try:
+        matrix = FeatureMatrix.read_csv(args.features)
+    except FileNotFoundError:
+        parser.error(f"{args.features} not found; run `cbp features` first")
+    config = GateConfig(
+        min_savings_per_1k=args.min_savings,
+        level=args.level,
+        min_disputes=args.min_disputes,
+        n_resamples=args.resamples,
+        seed=args.seed,
+    )
+    result = evaluate_promotion(
+        (champion, registry.load(champion.version)),
+        (candidate, registry.load(candidate.version)),
+        matrix,
+        config,
+    )
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+    else:
+        print(result.render())
+    if args.dry_run:
+        return 0 if result.passed else 1
+    if result.passed or args.force:
+        registry.promote(candidate.version, gate=result.to_dict(), forced=not result.passed)
+        note = " (forced past the gate)" if not result.passed else ""
+        print(f"\npromoted {candidate.version} to champion{note}; was {champion.version}")
+        return 0
+    return 1
+
+
+def _registry_shadow_report(
+    registry: ModelRegistry, args: argparse.Namespace, parser: argparse.ArgumentParser
+) -> int:
+    from chargeback_prediction.registry import read_shadow_log, summarize_shadow
+
+    path = args.log or registry.root / "shadow.jsonl"
+    if not path.exists():
+        parser.error(f"{path} not found; serve with --registry and a challenger set first")
+    summaries = summarize_shadow(read_shadow_log(path))
+    if not summaries:
+        print(f"{path} has no shadow records yet")
+    for summary in summaries:
+        print(summary.render())
+    return 0
 
 
 def _cmd_reason_codes() -> int:
@@ -781,6 +1001,7 @@ def _cmd_serve(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
 
     import uvicorn
 
+    from chargeback_prediction.registry import RegistryError
     from chargeback_prediction.service import Settings, create_app
 
     try:
@@ -790,16 +1011,20 @@ def _cmd_serve(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
             models_dir=args.models or env.models_dir,
             features=args.features or env.features,
             model=ModelKind(args.model) if args.model else env.model,
+            registry=args.registry or env.registry,
         )
         scorer = settings.load_scorer()
+        shadow = settings.load_shadow()
     except FileNotFoundError as exc:
         parser.error(f"{exc.filename or exc} not found; run `cbp features` and `cbp train` first")
-    except ValueError as exc:
+    except (RegistryError, ValueError) as exc:
         parser.error(str(exc))
     print(
         f"serving {scorer.model_id} (LLM: {scorer.llm_provider}) on http://{args.host}:{args.port}"
     )
-    uvicorn.run(create_app(scorer), host=args.host, port=args.port)
+    if shadow is not None:
+        print(f"shadow-scoring challenger {shadow[0].model_id}")
+    uvicorn.run(create_app(scorer, shadow=shadow), host=args.host, port=args.port)
     return 0
 
 
@@ -1025,6 +1250,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_benchmark(args, parser)
     if args.command == "serve":
         return _cmd_serve(args, parser)
+    if args.command == "registry":
+        return _cmd_registry(args, parser)
     if args.command == "monitor":
         return _cmd_monitor(args, parser)
     if args.command == "backtest":
