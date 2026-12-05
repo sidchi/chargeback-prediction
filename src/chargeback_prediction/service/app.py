@@ -1,5 +1,9 @@
 """FastAPI app: ``/v1/score``, ``/v1/explain``, ``/v1/model`` and ``/health``.
 
+With an online feature store (``CBP_EVENTS``), it also scores raw authorizations at
+``/v1/score/authorization``, computing their features from per-customer state that
+``/v1/events`` keeps current (see ``docs/online-features.md``).
+
 With a model registry (``CBP_REGISTRY``), the service answers with the registry's champion and,
 if a challenger is set, shadow-scores every ``/v1/score`` batch with it after the response is
 sent (see ``docs/registry.md``).
@@ -21,11 +25,20 @@ from pathlib import Path
 from typing import Annotated
 
 import numpy as np
-from fastapi import BackgroundTasks, Depends, FastAPI, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from chargeback_prediction import __version__
 from chargeback_prediction.explain.factors import TransactionExplanation, format_value
 from chargeback_prediction.explain.run import DEFAULT_BACKGROUND_SIZE
+from chargeback_prediction.features import FEATURE_NAMES
+from chargeback_prediction.features.online import (
+    DuplicateEntityError,
+    OnlineFeatureError,
+    OnlineFeatureStore,
+    OutOfOrderEventError,
+    UnknownEntityError,
+)
 from chargeback_prediction.modeling import ModelKind
 from chargeback_prediction.reasoning.llm import LLMClient, MockLLM, OpenAICompatibleClient
 from chargeback_prediction.reasoning.run import parse_reason_code
@@ -36,19 +49,26 @@ from chargeback_prediction.registry import (
     ShadowSink,
 )
 from chargeback_prediction.service.schemas import (
+    AuthorizationIn,
+    AuthorizationScoreResponse,
+    EventAccepted,
+    EventIn,
     ExplainRequest,
     ExplainResponse,
     FactorOut,
     Health,
     ModelInfo,
+    OnlineInfo,
     RationaleOut,
     Score,
     ScoreRequest,
     ScoreResponse,
     ShadowInfo,
+    TransactionFeatures,
 )
 from chargeback_prediction.service.scorer import Scorer, ShadowScorer
 from chargeback_prediction.service.shadow import ShadowRunner
+from chargeback_prediction.synthetic import read_dataset
 
 ENV_PREFIX = "CBP_"
 
@@ -71,12 +91,15 @@ class Settings:
     shadow-score its challenger, if any."""
     shadow_log: Path | None = None
     """JSONL file for shadow records; defaults to ``<registry>/shadow.jsonl``."""
+    events: Path | None = None
+    """Set: a dataset directory (``cbp generate`` output) replayed into the online feature store
+    at startup, enabling ``/v1/score/authorization`` and ``/v1/events``."""
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
         """``CBP_MODELS_DIR``, ``CBP_FEATURES``, ``CBP_MODEL``, ``CBP_BACKGROUND_SIZE``,
         ``CBP_LLM_BASE_URL``, ``CBP_LLM_MODEL``, ``CBP_LLM_API_KEY``, ``CBP_REGISTRY``,
-        ``CBP_SHADOW_LOG``.
+        ``CBP_SHADOW_LOG``, ``CBP_EVENTS``.
 
         Raises:
             ValueError: for an unknown model kind or a non-integer background size.
@@ -97,6 +120,7 @@ class Settings:
             llm_api_key=get("LLM_API_KEY"),
             registry=Path(r) if (r := get("REGISTRY")) else None,
             shadow_log=Path(p) if (p := get("SHADOW_LOG")) else None,
+            events=Path(e) if (e := get("EVENTS")) else None,
         )
 
     def llm_client(self) -> LLMClient:
@@ -156,6 +180,16 @@ class Settings:
         sink = JsonlShadowSink(self.shadow_log or self.registry / "shadow.jsonl")
         return ShadowScorer.from_registry(registry, challenger), sink
 
+    def load_online_store(self) -> OnlineFeatureStore | None:
+        """Replay ``events`` into a fresh online feature store, if configured.
+
+        Raises:
+            FileNotFoundError: if a dataset table is missing.
+        """
+        if self.events is None:
+            return None
+        return OnlineFeatureStore.from_dataset(read_dataset(self.events))
+
 
 def get_scorer(request: Request) -> Scorer:
     scorer: Scorer = request.app.state.scorer
@@ -163,6 +197,31 @@ def get_scorer(request: Request) -> Scorer:
 
 
 ScorerDep = Annotated[Scorer, Depends(get_scorer)]
+
+
+def get_online_store(request: Request) -> OnlineFeatureStore:
+    store: OnlineFeatureStore | None = request.app.state.online
+    if store is None:
+        raise HTTPException(
+            status_code=503,
+            detail="online feature store is not configured; start the service with CBP_EVENTS "
+            "(or `cbp serve --events`) pointing at a dataset directory",
+        )
+    return store
+
+
+OnlineDep = Annotated[OnlineFeatureStore, Depends(get_online_store)]
+
+_ONLINE_ERROR_STATUS: tuple[tuple[type[OnlineFeatureError], int], ...] = (
+    (UnknownEntityError, 404),
+    (DuplicateEntityError, 409),
+    (OutOfOrderEventError, 409),
+)
+
+
+def _online_error(_: Request, exc: Exception) -> JSONResponse:
+    status = next((code for kind, code in _ONLINE_ERROR_STATUS if isinstance(exc, kind)), 422)
+    return JSONResponse(status_code=status, content={"detail": str(exc)})
 
 
 def _factors(explanation: TransactionExplanation) -> list[FactorOut]:
@@ -185,22 +244,25 @@ def create_app(
     settings: Settings | None = None,
     *,
     shadow: tuple[ShadowScorer, ShadowSink] | None = None,
+    online: OnlineFeatureStore | None = None,
 ) -> FastAPI:
     """Build the app.
 
-    Pass a ready ``scorer`` (and optionally a ``shadow`` challenger with its sink) for tests
-    and embedding, or let the app load both at startup from ``settings`` (default:
-    :meth:`Settings.from_env`). Loading at startup rather than per request means a missing or
-    broken model fails the deploy's health check, not a customer request.
+    Pass a ready ``scorer`` (and optionally a ``shadow`` challenger with its sink and an
+    ``online`` feature store) for tests and embedding, or let the app load all three at startup
+    from ``settings`` (default: :meth:`Settings.from_env`). Loading at startup rather than per
+    request means a missing or broken model fails the deploy's health check, not a customer
+    request.
     """
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if scorer is not None:
-            app.state.scorer, challenger = scorer, shadow
+            app.state.scorer, challenger, app.state.online = scorer, shadow, online
         else:
             cfg = settings or Settings.from_env()
             app.state.scorer, challenger = cfg.load_scorer(), cfg.load_shadow()
+            app.state.online = cfg.load_online_store()
         app.state.shadow = (
             ShadowRunner(challenger[0], challenger[1], app.state.scorer.feature_names)
             if challenger is not None
@@ -219,6 +281,7 @@ def create_app(
         ),
         lifespan=lifespan,
     )
+    app.add_exception_handler(OnlineFeatureError, _online_error)
 
     @app.get("/health", tags=["ops"])
     def health() -> Health:
@@ -252,6 +315,7 @@ def create_app(
             version=__version__,
             registry_version=scorer.registry_version,
             shadow=shadow_info,
+            online=_online_info(request.app.state.online),
         )
 
     @app.post("/v1/score", tags=["scoring"])
@@ -304,4 +368,61 @@ def create_app(
             rationale=rationale,
         )
 
+    @app.post("/v1/score/authorization", tags=["scoring"])
+    def score_authorization(
+        body: AuthorizationIn,
+        scorer: ScorerDep,
+        store: OnlineDep,
+        request: Request,
+        background: BackgroundTasks,
+    ) -> AuthorizationScoreResponse:
+        """Dispute probability for one raw authorization, before it is sent to the processor.
+
+        The service computes the 30 point-in-time features from the online feature store, as
+        of ``created_at``, and scores them with the champion. Nothing is recorded: post the
+        outcome to ``/v1/events`` as an ``attempt`` once the processor answers. Returns 404
+        for an unknown customer or subscription and 409 for an authorization older than the
+        customer's latest event."""
+        values = store.features(body.to_authorization())
+        features = TransactionFeatures.model_validate(dict(zip(FEATURE_NAMES, values, strict=True)))
+        X = np.array([features.vector(scorer.feature_names)], dtype=np.float64)
+        probability = float(scorer.score(X)[0])
+        runner: ShadowRunner | None = request.app.state.shadow
+        if runner is not None:
+            background.add_task(
+                runner.run, X, [body.transaction_id], np.array([probability]), scorer.model_id
+            )
+        base = scorer.baseline_probability
+        return AuthorizationScoreResponse(
+            model_id=scorer.model_id,
+            transaction_id=body.transaction_id,
+            probability=probability,
+            baseline_probability=base,
+            relative_risk=probability / base,
+            features=features,
+        )
+
+    @app.post("/v1/events", tags=["online features"])
+    def ingest_event(event: EventIn, store: OnlineDep) -> EventAccepted:
+        """Apply one event to the online feature store: a sign-up, a subscription start or
+        cancel request, an authorization outcome, a card-on-file update or a filed dispute.
+
+        Events for a customer must arrive in time order; an older one gets 409. Unknown
+        customers and subscriptions get 404, a repeated sign-up or subscription start 409."""
+        event.apply(store)
+        return EventAccepted(type=event.type, events_applied=store.stats().events)
+
     return app
+
+
+def _online_info(store: OnlineFeatureStore | None) -> OnlineInfo | None:
+    if store is None:
+        return None
+    stats = store.stats()
+    return OnlineInfo(
+        customers=stats.customers,
+        subscriptions=stats.subscriptions,
+        events_applied=stats.events,
+        buffered_window_entries=stats.buffered_window_entries,
+        latest_event_at=stats.latest_event_at,
+    )
