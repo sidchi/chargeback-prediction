@@ -6,19 +6,35 @@ makes any catalog change a deliberate API change: ``tests/test_service.py`` fail
 :class:`TransactionFeatures` and :data:`~chargeback_prediction.features.FEATURES` drift apart
 in name, order or type.
 
-The service scores a feature vector, not a raw transaction. Features are point-in-time
-aggregates over the customer's history (velocity, prior disputes, card-on-file updates), so
-they belong to whoever owns that history: the feature pipeline offline, a feature store online.
+``/v1/score`` scores a feature vector built elsewhere (the batch pipeline, or a caller's own
+feature store). ``/v1/score/authorization`` scores a raw authorization: the service computes
+the point-in-time features itself from its online feature store, which ``/v1/events`` keeps
+current with sign-ups, attempt outcomes, card updates and disputes.
 """
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from datetime import datetime
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from chargeback_prediction.features import FEATURES
+from chargeback_prediction.features.online import (
+    Authorization,
+    CustomerRecord,
+    OnlineFeatureStore,
+)
+from chargeback_prediction.reason_codes import Network
 from chargeback_prediction.reasoning.run import parse_reason_code
+from chargeback_prediction.synthetic.schema import CardUpdateSource, Plan, TransactionKind
 
 MAX_BATCH = 1_000
 """Largest ``/v1/score`` batch. Scoring is one vectorised ``predict_proba`` call per batch."""
@@ -183,6 +199,18 @@ class ExplainResponse(BaseModel):
     rationale: RationaleOut | None = None
 
 
+class OnlineInfo(BaseModel):
+    """The online feature store behind ``/v1/score/authorization``."""
+
+    customers: int
+    subscriptions: int
+    events_applied: int
+    buffered_window_entries: int = Field(
+        description="Entries held in sliding windows across all customers (memory driver)."
+    )
+    latest_event_at: datetime | None
+
+
 class ShadowInfo(BaseModel):
     """The challenger shadow-scoring ``/v1/score`` traffic. Its scores are never returned."""
 
@@ -206,7 +234,173 @@ class ModelInfo(BaseModel):
         default=None, description="Registry version of the champion, when served from one."
     )
     shadow: ShadowInfo | None = None
+    online: OnlineInfo | None = Field(
+        default=None, description="The online feature store, when one is configured."
+    )
 
 
 class Health(BaseModel):
     status: str
+
+
+# --------------------------------------------------------------------- online scoring
+#
+# ``/v1/score/authorization`` takes a raw authorization instead of a feature vector and
+# computes the features from the service's online feature store, which ``/v1/events`` keeps
+# current. See docs/online-features.md.
+
+CustomerId = Annotated[str, Field(min_length=1, max_length=128, examples=["cus_000123"])]
+SubscriptionId = Annotated[str, Field(min_length=1, max_length=128, examples=["sub_000456"])]
+CountryCode = Annotated[str, Field(pattern=r"^[A-Z]{2}$", examples=["US"])]
+
+
+class AuthorizationIn(BaseModel):
+    """A charge about to be authorized, as the payment flow sees it (no outcome yet)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    transaction_id: TransactionId
+    customer_id: CustomerId
+    subscription_id: SubscriptionId | None = Field(
+        default=None, description="Required for initial and renewal charges; absent for one-off."
+    )
+    created_at: AwareDatetime = Field(description="Authorization time, with a UTC offset.")
+    kind: TransactionKind
+    amount_cents: int = Field(ge=0, examples=[1299])
+    currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
+    network: Network
+    bin_country: CountryCode = Field(description="Card issuing country, from the BIN.")
+    ip_country: CountryCode | None = Field(
+        default=None, description="Customer IP country; absent for merchant-initiated charges."
+    )
+    attempt: int = Field(default=1, ge=1, description="2+ for a retry after a soft decline.")
+
+    @model_validator(mode="after")
+    def _subscription_matches_kind(self) -> AuthorizationIn:
+        if (self.kind is TransactionKind.ONE_OFF) != (self.subscription_id is None):
+            raise ValueError(
+                "subscription_id is required for initial and renewal charges and must be "
+                "absent for one-off purchases"
+            )
+        return self
+
+    def to_authorization(self) -> Authorization:
+        return Authorization(**self.model_dump())
+
+
+class AuthorizationScoreResponse(BaseModel):
+    model_id: str
+    transaction_id: str
+    probability: float
+    baseline_probability: float
+    relative_risk: float
+    features: TransactionFeatures = Field(
+        description="The vector the online store computed and the model scored, for audit."
+    )
+
+
+class CustomerCreatedIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["customer_created"]
+    customer_id: CustomerId
+    created_at: AwareDatetime
+    country: CountryCode = Field(description="Billing country on the account.")
+    email_domain_type: Literal["freemail", "corporate", "disposable"]
+    bin_country: CountryCode
+
+    def apply(self, store: OnlineFeatureStore) -> None:
+        store.register_customer(
+            CustomerRecord(
+                customer_id=self.customer_id,
+                created_at=self.created_at,
+                country=self.country,
+                email_domain_type=self.email_domain_type,
+                bin_country=self.bin_country,
+            )
+        )
+
+
+class SubscriptionStartedIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["subscription_started"]
+    subscription_id: SubscriptionId
+    customer_id: CustomerId
+    plan: Plan
+    started_at: AwareDatetime
+
+    def apply(self, store: OnlineFeatureStore) -> None:
+        store.start_subscription(self.subscription_id, self.customer_id, self.plan, self.started_at)
+
+
+class CancelRequestedIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["cancel_requested"]
+    subscription_id: SubscriptionId
+    at: AwareDatetime
+
+    def apply(self, store: OnlineFeatureStore) -> None:
+        store.request_cancel(self.subscription_id, self.at)
+
+
+class AttemptIn(BaseModel):
+    """The outcome of an authorization: send it after the processor answers."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["attempt"]
+    authorization: AuthorizationIn
+    approved: bool
+
+    def apply(self, store: OnlineFeatureStore) -> None:
+        store.record_attempt(self.authorization.to_authorization(), approved=self.approved)
+
+
+class CardUpdatedIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["card_updated"]
+    customer_id: CustomerId
+    at: AwareDatetime
+    source: CardUpdateSource
+
+    def apply(self, store: OnlineFeatureStore) -> None:
+        store.record_card_update(self.customer_id, self.at, self.source)
+
+
+class DisputeFiledIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["dispute_filed"]
+    customer_id: CustomerId
+    filed_at: AwareDatetime
+    reason_code: str = Field(examples=["visa:13.2"])
+
+    @field_validator("reason_code")
+    @classmethod
+    def _known_reason_code(cls, value: str) -> str:
+        parse_reason_code(value)  # raises ValueError -> 422
+        return value
+
+    def apply(self, store: OnlineFeatureStore) -> None:
+        category = parse_reason_code(self.reason_code).category
+        store.record_dispute(self.customer_id, self.filed_at, category)
+
+
+EventIn = Annotated[
+    CustomerCreatedIn
+    | SubscriptionStartedIn
+    | CancelRequestedIn
+    | AttemptIn
+    | CardUpdatedIn
+    | DisputeFiledIn,
+    Field(discriminator="type"),
+]
+"""One event for the online feature store, tagged by ``type``."""
+
+
+class EventAccepted(BaseModel):
+    type: str
+    events_applied: int = Field(description="Events the store has applied since startup.")

@@ -9,6 +9,17 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **Online features**: `OnlineFeatureStore` computes the 30 features for one authorization from
+  incremental per-customer state (sliding windows that evict on write, O(1) tallies), and the
+  batch pipeline and the store now share one formula (`features/vector.py`). `cbp features
+  --check-online` replays a dataset event by event and fails if any approved charge's online
+  features differ from its batch row. The Docker build runs it. See `docs/online-features.md`.
+- **`POST /v1/score/authorization`**: scores a raw authorization, computing its features from
+  the online store and returning them with the score. **`POST /v1/events`** keeps the store
+  current with sign-ups, subscription starts and cancel requests, attempt outcomes, card
+  updates and disputes. Enabled with `cbp serve --events` or `CBP_EVENTS`; `GET /v1/model`
+  reports the store's size. The Docker image enables both.
+
 - **`cbp registry`**: a model registry with champion/challenger promotion. `register` copies a
   `cbp train` model into an immutable version with its SHA-256, feature-spec fingerprint and
   training window. Registering the same bytes twice returns the same version. `promote` scores

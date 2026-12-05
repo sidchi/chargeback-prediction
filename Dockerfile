@@ -24,12 +24,13 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable
 
-# Demo artifacts, built from a fixed seed so every image serves the same models.
+# Demo artifacts, built from a fixed seed so every image serves the same models. The build fails
+# if online and batch features disagree on any row (--check-online). The raw tables stay in the
+# image: the service replays them into its online feature store at startup (CBP_EVENTS).
 ENV PATH=/app/.venv/bin:$PATH MPLBACKEND=Agg
 RUN cbp generate --out data/synthetic --seed 7 \
- && cbp features --data data/synthetic --out data/features.csv \
- && cbp train --features data/features.csv --out artifacts/baseline \
- && rm -rf data/synthetic
+ && cbp features --data data/synthetic --out data/features.csv --check-online \
+ && cbp train --features data/features.csv --out artifacts/baseline
 
 FROM ${PYTHON_IMAGE} AS runtime
 RUN useradd --system --uid 10001 --no-create-home cbp
@@ -41,6 +42,7 @@ ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     CBP_MODELS_DIR=/app/artifacts/baseline \
     CBP_FEATURES=/app/data/features.csv \
+    CBP_EVENTS=/app/data/synthetic \
     CBP_MODEL=logreg
 USER cbp
 EXPOSE 8000

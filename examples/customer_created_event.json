@@ -1,0 +1,8 @@
+{
+  "type": "customer_created",
+  "customer_id": "cus_demo_new_signup",
+  "created_at": "2027-03-01T10:00:00Z",
+  "country": "US",
+  "email_domain_type": "disposable",
+  "bin_country": "BR"
+}

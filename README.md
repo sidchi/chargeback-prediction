@@ -147,6 +147,7 @@ invariants the tests enforce, is in [docs/architecture.md](docs/architecture.md)
 | [docs/reasoning.md](docs/reasoning.md) | LLM reasoning layer: guardrails, playbook backtest |
 | [docs/representment.md](docs/representment.md) | evidence assembler: requirements per reason code, readiness |
 | [docs/service.md](docs/service.md) | HTTP API, configuration, design notes |
+| [docs/online-features.md](docs/online-features.md) | online feature store, batch/online parity check, raw-authorization scoring and event ingestion |
 | [docs/monitoring.md](docs/monitoring.md), [report](docs/monitoring/report.md) | drift (PSI) and label-delayed calibration monitoring; what it finds on the default data |
 | [docs/backtest.md](docs/backtest.md), [report](docs/backtest/report.md) | walk-forward backtest: how the model ages and how often to retrain, priced in dollars |
 | [docs/registry.md](docs/registry.md) | model registry: verified versions, promotion gate on paired-bootstrap savings, shadow scoring, rollback |
@@ -209,6 +210,13 @@ features count disputes by **filing** date — a dispute on last month's charge 
 next week is not something the merchant knew at authorization, and counting it by charge date
 is the most common leak in chargeback models. The default dataset (~37k rows) builds in under
 a second in pure Python.
+
+**The same features online.** `features/online.py` computes the 30 features for one
+authorization from incremental per-customer state (sliding windows that evict on write, O(1)
+tallies), and both engines share one formula (`features/vector.py`). `cbp features
+--check-online` replays the dataset event by event and checks every approved charge's online
+features against its batch row: 0 mismatches on 36,828 rows, largest difference 3e-14 (float
+rounding in a dollar sum). See [docs/online-features.md](docs/online-features.md).
 
 **Label censoring is explicit.** `label_mature` is true only once the 120-day dispute window
 has fully elapsed before the snapshot (`observed_until`). Recent rows with `disputed = false`
@@ -425,12 +433,15 @@ Full write-up with request/response examples: [docs/service.md](docs/service.md)
 |---|---|
 | `POST /v1/score` | dispute probability and relative risk for up to 1,000 transactions |
 | `POST /v1/explain` | one transaction: exact SHAP factors and summary; with `reason_code`, also the representment rationale and strategy |
+| `POST /v1/score/authorization` | one raw authorization: features computed from the online store, then scored ([online-features.md](docs/online-features.md)) |
+| `POST /v1/events` | sign-ups, subscription starts and cancels, attempt outcomes, card updates and disputes for the online store |
 | `GET /v1/model` | loaded model id, feature order, typical-transaction baseline, shadow challenger |
 | `GET /health`, `/docs` | health check, interactive OpenAPI docs |
 
-- **Feature vectors in, probabilities out.** Features are point-in-time history aggregates, so
-  they come from the feature pipeline (a feature store in production) and the service stays
-  stateless. Thresholds are business policy and stay with the caller.
+- **Feature vectors or raw authorizations in, probabilities out.** `/v1/score` takes vectors
+  from the feature pipeline and stays stateless. `/v1/score/authorization` computes them from an
+  online store that matches the batch pipeline on every row, and returns the vector it scored
+  for audit. Thresholds are business policy and stay with the caller.
 - **Strict contract.** Every feature is typed and bounded, unknown fields are rejected, and a
   test pins the schema to the feature catalog: a missing feature is a 422, never a silent zero.
 - **Traceable.** Every response carries `model_id` (kind + artifact hash), and `/v1/explain`
@@ -480,7 +491,7 @@ git tag -a v1.0.0 -m "chargeback-prediction 1.0.0" && git push origin v1.0.0
 src/chargeback_prediction/   package (src layout, typed: py.typed)
   reason_codes.py            Visa / Mastercard dispute reason-code catalog
   synthetic/                 seeded generator: schema, config, personas, CSV reader/writer
-  features/                  feature catalog (spec.py) and point-in-time pipeline
+  features/                  feature catalog (spec.py), shared formulas (vector.py), batch pipeline, online store
   modeling/                  feature matrix, label-aware time split, metrics, baselines, report
   evaluation/                cost model, blocking policies, bootstrap intervals, model card
   explain/                   exact SHAP (linear + tree), top-factor summaries, explain report
@@ -505,11 +516,12 @@ docs/reasoning.md            LLM reasoning layer: design, guardrails, playbook b
 docs/representment.md        evidence assembler: requirements, readiness, ground-truth check
 docs/representment/          generated example response packets
 docs/service.md              scoring service: endpoints, configuration, design notes
+docs/online-features.md      online feature store, parity with the batch pipeline, event API
 docs/monitoring.md           drift and calibration monitoring (report in docs/monitoring/)
 docs/backtest.md             walk-forward backtest and retraining cadence (report in docs/backtest/)
 docs/benchmark.md            public-dataset benchmark (aggregate report in docs/benchmark/)
 docs/registry.md             model registry, champion/challenger promotion gate, shadow scoring
-examples/                    sample /v1/score and /v1/explain request bodies (synthetic)
+examples/                    sample request bodies for the scoring and event endpoints (synthetic)
 Dockerfile                   self-contained demo image (trains on synthetic data at build)
 .github/workflows/ci.yml     lint, format, type-check, test; Docker build + smoke test
 .github/workflows/release.yml  on a v* tag: verify, build, publish a GitHub release
