@@ -1,0 +1,12 @@
+{
+  "transaction_id": "txn_demo_live_one_off",
+  "customer_id": "cus_demo_new_signup",
+  "created_at": "2027-03-01T10:04:00Z",
+  "kind": "one_off",
+  "amount_cents": 24900,
+  "currency": "USD",
+  "network": "visa",
+  "bin_country": "BR",
+  "ip_country": "US",
+  "attempt": 1
+}

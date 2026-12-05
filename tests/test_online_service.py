@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -371,3 +372,16 @@ def test_cli_serve_with_events(
     with pytest.raises(SystemExit) as exc:
         main(["serve", "--events", str(pipeline["data"] / "missing")])
     assert exc.value.code == 2
+
+
+def test_example_payloads_are_valid(client: TestClient) -> None:
+    examples = Path(__file__).resolve().parents[1] / "examples"
+    event = json.loads((examples / "customer_created_event.json").read_text())
+    auth = json.loads((examples / "authorization_request.json").read_text())
+    assert client.post("/v1/events", json=event).status_code == 200
+    resp = client.post("/v1/score/authorization", json=auth)
+    assert resp.status_code == 200, resp.text
+    out = resp.json()
+    assert out["features"]["email_disposable"] == 1
+    assert out["features"]["billing_bin_mismatch"] == 1
+    assert 0 < out["probability"] < 1

@@ -192,8 +192,11 @@ def test_same_timestamp_events_are_invisible_to_each_other() -> None:
     assert f["prior_disputes"] == f["prior_fraud_disputes"] == 0
     assert f["days_since_last_dispute"] == HISTORY_CAP_DAYS
     assert f["days_since_card_update"] == HISTORY_CAP_DAYS
+    store.record_dispute("c1", T0, DisputeCategory.CONSUMER)  # a second one at the same instant
+    assert _features(store, T0)["prior_disputes"] == 0
     later = _features(store, T0 + timedelta(days=1))
-    assert later["prior_disputes"] == later["prior_fraud_disputes"] == 1
+    assert later["prior_disputes"] == 2
+    assert later["prior_fraud_disputes"] == 1
     assert later["customer_card_updates_90d"] == 1
     assert later["days_since_card_update"] == pytest.approx(1.0)
 

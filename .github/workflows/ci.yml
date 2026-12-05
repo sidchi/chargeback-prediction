@@ -46,14 +46,21 @@ jobs:
             -H 'Content-Type: application/json' -d @examples/score_request.json > score.json
           curl -fsS -X POST http://localhost:8000/v1/explain \
             -H 'Content-Type: application/json' -d @examples/explain_request.json > explain.json
+          curl -fsS -X POST http://localhost:8000/v1/events \
+            -H 'Content-Type: application/json' -d @examples/customer_created_event.json
+          curl -fsS -X POST http://localhost:8000/v1/score/authorization \
+            -H 'Content-Type: application/json' -d @examples/authorization_request.json > auth.json
           python3 - <<'PY'
           import json
           scores = {r["transaction_id"]: r["probability"] for r in json.load(open("score.json"))["results"]}
           assert scores["txn_demo_card_testing"] > scores["txn_demo_typical_renewal"], scores
           explain = json.load(open("explain.json"))
           assert explain["factors"] and explain["rationale"]["reason_code"] == "visa:13.2", explain
+          auth = json.load(open("auth.json"))
+          assert auth["features"]["email_disposable"] == 1 and 0 < auth["probability"] < 1, auth
           print(json.dumps(scores, indent=2))
           print(explain["summary"])
+          print("authorization", auth["transaction_id"], auth["probability"])
           PY
           docker inspect --format '{{.Config.User}}' chargeback-prediction:ci | grep -qx cbp
       - name: Container logs
