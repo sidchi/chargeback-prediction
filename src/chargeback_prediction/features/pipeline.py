@@ -7,6 +7,9 @@ same code path would work on a production export because it only reads the raw t
 
 Look-ahead is prevented structurally: every query asks for events in ``[t - window, t)``, so
 events at or after the charge's own timestamp are never visible to it.
+
+The feature formulas themselves live in :mod:`~chargeback_prediction.features.vector`, shared
+with the online engine that computes the same vector at serving time.
 """
 
 from __future__ import annotations
@@ -20,22 +23,28 @@ from datetime import datetime, timedelta
 from itertools import accumulate
 from pathlib import Path
 
-from chargeback_prediction.features.spec import FEATURE_NAMES, HISTORY_CAP_DAYS
-from chargeback_prediction.reason_codes import DisputeCategory, Network
+from chargeback_prediction.features.spec import FEATURE_NAMES
+from chargeback_prediction.features.vector import (
+    CARD_UPDATE_LOOKBACK,
+    DAY,
+    DECLINE_LOOKBACK,
+    HOUR,
+    WEEK,
+    HistorySnapshot,
+    SubscriptionSnapshot,
+    feature_vector,
+)
+from chargeback_prediction.reason_codes import DisputeCategory
 from chargeback_prediction.synthetic.config import MAX_DISPUTE_WINDOW_DAYS
 from chargeback_prediction.synthetic.generator import SyntheticDataset
 from chargeback_prediction.synthetic.schema import (
     CardUpdateSource,
     Customer,
     Dispute,
-    Plan,
     Subscription,
     Transaction,
     TransactionKind,
 )
-
-_DAY = timedelta(days=1)
-_SECONDS_PER_DAY = 86_400.0
 
 LABEL_COLUMNS: tuple[str, ...] = ("disputed", "reason_code", "dispute_category", "label_mature")
 ID_COLUMNS: tuple[str, ...] = ("transaction_id", "customer_id", "created_at")
@@ -138,14 +147,6 @@ class _Timeline:
 _EMPTY = _Timeline(())
 
 
-def _days(delta: timedelta) -> float:
-    return max(0.0, delta.total_seconds() / _SECONDS_PER_DAY)
-
-
-def _days_since(last: datetime | None, at: datetime) -> float:
-    return HISTORY_CAP_DAYS if last is None else min(HISTORY_CAP_DAYS, _days(at - last))
-
-
 @dataclass(frozen=True, slots=True)
 class _CustomerHistory:
     attempts: _Timeline
@@ -236,51 +237,32 @@ def _feature_values(
     sub: _SubscriptionHistory | None,
 ) -> tuple[float, ...]:
     t = txn.created_at
-    ip_missing = txn.ip_country is None
-
-    if sub is None:
-        plan_is_annual = sub_age = renewals = sub_declines = after_cancel = 0.0
-    else:
+    history = HistorySnapshot(
+        attempts_1h=hist.attempts.count(t - HOUR, t),
+        attempts_24h=hist.attempts.count(t - DAY, t),
+        attempts_7d=hist.attempts.count(t - WEEK, t),
+        declines_24h=hist.declines.count(t - DAY, t),
+        declines_30d=hist.declines.count(t - DECLINE_LOOKBACK, t),
+        approved_usd_24h=hist.approved_usd.total(t - DAY, t),
+        last_attempt_at=hist.attempts.last_before(t),
+        au_updates_90d=hist.au_updates.count(t - CARD_UPDATE_LOOKBACK, t),
+        customer_card_updates_90d=hist.customer_updates.count(t - CARD_UPDATE_LOOKBACK, t),
+        last_card_update_at=hist.card_updates.last_before(t),
+        prior_disputes=hist.disputes.count_before(t),
+        prior_fraud_disputes=hist.fraud_disputes.count_before(t),
+        last_dispute_at=hist.disputes.last_before(t),
+    )
+    subscription = None
+    if sub is not None:
         s = sub.subscription
-        plan_is_annual = float(s.plan is Plan.ANNUAL)
-        sub_age = _days(t - s.started_at)
-        renewals = float(sub.approved_renewals.count_before(t))
-        sub_declines = float(sub.declines.count_before(t))
-        after_cancel = float(s.cancel_requested_at is not None and s.cancel_requested_at < t)
-
-    values = {
-        "amount_usd": txn.amount_cents / 100,
-        "is_initial": float(txn.kind is TransactionKind.INITIAL),
-        "is_renewal": float(txn.kind is TransactionKind.RENEWAL),
-        "is_one_off": float(txn.kind is TransactionKind.ONE_OFF),
-        "is_mastercard": float(txn.network is Network.MASTERCARD),
-        "attempt": float(txn.attempt),
-        "account_age_days": _days(t - customer.created_at),
-        "email_disposable": float(customer.email_domain_type == "disposable"),
-        "email_freemail": float(customer.email_domain_type == "freemail"),
-        "ip_missing": float(ip_missing),
-        "ip_bin_mismatch": float(not ip_missing and txn.ip_country != txn.bin_country),
-        "billing_bin_mismatch": float(customer.country != customer.bin_country),
-        "attempts_1h": float(hist.attempts.count(t - timedelta(hours=1), t)),
-        "attempts_24h": float(hist.attempts.count(t - _DAY, t)),
-        "attempts_7d": float(hist.attempts.count(t - 7 * _DAY, t)),
-        "declines_24h": float(hist.declines.count(t - _DAY, t)),
-        "declines_30d": float(hist.declines.count(t - 30 * _DAY, t)),
-        "approved_usd_24h": hist.approved_usd.total(t - _DAY, t),
-        "days_since_prev_attempt": _days_since(hist.attempts.last_before(t), t),
-        "au_updates_90d": float(hist.au_updates.count(t - 90 * _DAY, t)),
-        "customer_card_updates_90d": float(hist.customer_updates.count(t - 90 * _DAY, t)),
-        "days_since_card_update": _days_since(hist.card_updates.last_before(t), t),
-        "plan_is_annual": plan_is_annual,
-        "subscription_age_days": sub_age,
-        "prior_approved_renewals": renewals,
-        "prior_subscription_declines": sub_declines,
-        "charged_after_cancel_request": after_cancel,
-        "prior_disputes": float(hist.disputes.count_before(t)),
-        "prior_fraud_disputes": float(hist.fraud_disputes.count_before(t)),
-        "days_since_last_dispute": _days_since(hist.disputes.last_before(t), t),
-    }
-    return tuple(values[name] for name in FEATURE_NAMES)
+        subscription = SubscriptionSnapshot(
+            plan=s.plan,
+            started_at=s.started_at,
+            cancel_requested_at=s.cancel_requested_at,
+            prior_approved_renewals=sub.approved_renewals.count_before(t),
+            prior_declines=sub.declines.count_before(t),
+        )
+    return feature_vector(txn, customer, history, subscription)
 
 
 def _latest_event(ds: SyntheticDataset) -> datetime:

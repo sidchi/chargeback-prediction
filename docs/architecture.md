@@ -108,7 +108,11 @@ These hold across module boundaries, and each has a test that fails if it breaks
 6. **One contract.** The service schema, the feature catalog and `docs/features.md` are
    generated from, or checked against, the same spec (`tests/test_service.py`,
    `tests/test_features.py`).
-7. **Docs don't drift.** The feature table and the demo recording are regenerated in tests
+7. **No training/serving skew.** One function (`features/vector.py`) turns history into
+   features for both the batch pipeline and the online store, and replaying a dataset through
+   the online store reproduces every batch row (`tests/test_online.py`,
+   `tests/test_online_service.py`, `cbp features --check-online` in the Docker build).
+8. **Docs don't drift.** The feature table and the demo recording are regenerated in tests
    and compared with the committed copies, and the notebook is executed end to end
    (`tests/test_features.py`, `tests/test_demo.py`, `tests/test_notebook.py`).
 
@@ -117,7 +121,7 @@ These hold across module boundaries, and each has a test that fails if it breaks
 | Here | In production |
 |---|---|
 | Synthetic generator | Event streams from the payment gateway, CRM and dispute feeds from the acquirer |
-| Feature table built in batch | Feature store with the same point-in-time definitions, online and offline |
+| Feature table built in batch, plus an in-process online store parity-tested against it ([online-features.md](online-features.md)) | The same definitions in a feature store: a stream processor writing online state to a key-value store, parity-tested with the same harness |
 | Two baselines, fixed hyper-parameters | Cross-validated tuning |
 | File-backed registry with a cost-based promotion gate and shadow scoring ([registry.md](registry.md)) | The same gate and shadow log over a managed registry (MLflow, SageMaker, Vertex AI) with compare-and-set aliases |
 | `cbp monitor` batch report ([monitoring.md](monitoring.md)) | The same PSI and calibration checks on a schedule, per segment, with alert routing |

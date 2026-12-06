@@ -1,6 +1,6 @@
 # Scoring service
 
-`cbp serve` runs a FastAPI app over a model trained with `cbp train`. It answers two questions
+`cbp serve` runs a FastAPI app over a model trained with `cbp train`. It answers these questions
 over HTTP:
 
 - **`POST /v1/score`**: how likely is each of these transactions to be disputed? Batch of up to
@@ -8,6 +8,9 @@ over HTTP:
 - **`POST /v1/explain`**: why did this one transaction score that way? Exact SHAP factors, a
   one-paragraph summary, and, if you pass the dispute's reason code, a representment
   rationale and strategy from the reasoning layer.
+- **`POST /v1/score/authorization`**: how risky is this raw authorization, right now? The
+  service computes the 30 features itself from per-customer state that **`POST /v1/events`**
+  keeps current. Needs an event source (`--events`); see [online-features.md](online-features.md).
 
 Plus `GET /v1/model` (what is loaded), `GET /health`, and interactive OpenAPI docs at `/docs`.
 
@@ -44,6 +47,7 @@ Command-line flags win; anything unset falls back to the environment.
 | `CBP_LLM_API_KEY` | | unset | bearer token for that server |
 | `CBP_REGISTRY` | `--registry` | unset | serve the registry's champion (overrides `CBP_MODELS_DIR`/`CBP_MODEL`) and shadow-score its challenger; see [registry.md](registry.md) |
 | `CBP_SHADOW_LOG` | | `<registry>/shadow.jsonl` | where shadow records are appended |
+| `CBP_EVENTS` | `--events` | unset | dataset directory replayed into the online feature store at startup; enables `/v1/score/authorization` and `/v1/events` ([online-features.md](online-features.md)) |
 
 ## Example
 
@@ -91,12 +95,15 @@ should not fight, and the playbook says so.
 
 ## Design notes
 
-**The API scores feature vectors, not raw transactions.** Every feature is a point-in-time
+**Two ways in: feature vectors or raw authorizations.** Every feature is a point-in-time
 aggregate over the customer's history (velocity, prior disputes, account-updater reissues).
-Computing those at request time would mean the service owns that history. In production it
-belongs to a feature store fed by the same code as `cbp features`; the service stays stateless
-and horizontally scalable. The cost is a wide request body (30 fields), which is why the
-schema is strict.
+`/v1/score` takes the vector from whoever owns that history (the batch pipeline, or a feature
+store) and keeps the service stateless; the cost is a wide request body (30 fields), which is
+why the schema is strict. `/v1/score/authorization` takes the charge as the payment flow sees
+it and computes the vector from an in-process online store, built so its features equal the
+batch pipeline's on every row (`cbp features --check-online`). That makes the service
+stateful; [online-features.md](online-features.md) covers the trade-off and the production
+shape (the same store behind a shared key-value backend).
 
 **Strict, explicit contract.** `TransactionFeatures` lists every field with its type and bounds
 (flags 0/1, counts non-negative integers, numerics finite and non-negative) and forbids unknown

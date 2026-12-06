@@ -3,7 +3,8 @@
 Subcommands, in pipeline order:
 
 ``cbp generate``  write a synthetic dataset as CSV tables
-``cbp features``  build the point-in-time feature table from those CSVs
+``cbp features``  build the point-in-time feature table from those CSVs (``--check-online``
+                  replays them through the online store and checks batch/online parity)
 ``cbp train``     fit baseline models on a time-based split and write an evaluation report
 ``cbp evaluate``  cost-weighted evaluation with bootstrap intervals, and a model card
 ``cbp explain``   SHAP values and top risk factors per transaction for a trained model
@@ -96,6 +97,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--doc",
         action="store_true",
         help="print the documented feature table (docs/features.md) instead of building",
+    )
+    feat.add_argument(
+        "--check-online",
+        action="store_true",
+        help="also replay the dataset through the online feature store and fail (exit 1) if "
+        "any approved charge's features differ from the batch row (training/serving skew)",
     )
 
     train_defaults = TrainConfig()
@@ -325,6 +332,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--registry",
         type=Path,
         help="serve this registry's champion and shadow-score its challenger [CBP_REGISTRY]",
+    )
+    srv.add_argument(
+        "--events",
+        type=Path,
+        help="dataset directory to replay into the online feature store, enabling "
+        "/v1/score/authorization and /v1/events [CBP_EVENTS]",
     )
 
     _add_registry_parser(sub)
@@ -705,6 +718,13 @@ def _cmd_features(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
     print(f"mature labels   {len(mature):>8}  ({disputed} disputed, {rate:.2%})")
     print(f"observed until  {table.observed_until.isoformat()}")
     print(f"\nwrote {args.out}")
+    if args.check_online:
+        from chargeback_prediction.features.online import check_parity
+
+        report = check_parity(dataset, table)
+        print("\nonline vs. batch features")
+        print(report.render(), end="")
+        return 0 if report.ok else 1
     return 0
 
 
@@ -1012,9 +1032,11 @@ def _cmd_serve(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
             features=args.features or env.features,
             model=ModelKind(args.model) if args.model else env.model,
             registry=args.registry or env.registry,
+            events=args.events or env.events,
         )
         scorer = settings.load_scorer()
         shadow = settings.load_shadow()
+        online = settings.load_online_store()
     except FileNotFoundError as exc:
         parser.error(f"{exc.filename or exc} not found; run `cbp features` and `cbp train` first")
     except (RegistryError, ValueError) as exc:
@@ -1024,7 +1046,13 @@ def _cmd_serve(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
     )
     if shadow is not None:
         print(f"shadow-scoring challenger {shadow[0].model_id}")
-    uvicorn.run(create_app(scorer, shadow=shadow), host=args.host, port=args.port)
+    if online is not None:
+        stats = online.stats()
+        print(
+            f"online features: {stats.customers} customers, {stats.events} events replayed "
+            f"(latest {stats.latest_event_at.isoformat() if stats.latest_event_at else '-'})"
+        )
+    uvicorn.run(create_app(scorer, shadow=shadow, online=online), host=args.host, port=args.port)
     return 0
 
 
