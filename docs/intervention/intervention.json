@@ -1,0 +1,472 @@
+{
+  "model": "logreg",
+  "n_train_renewals": 107340,
+  "n_test_renewals": 44549,
+  "test_disputes": 285,
+  "n_resamples": 1000,
+  "seed": 0,
+  "headline": "The intervention policy saves $100 per 1,000 renewals vs. charging everyone (95% CI $50 to $151), against $46 for charge-or-skip on the same score: +$54 from the extra actions (+$9 to +$97), 19% of the perfect-foresight saving.",
+  "policies": {
+    "charge_all": {
+      "label": "Charge every renewal (status quo)",
+      "actions": {
+        "charge": 44549,
+        "remind": 0,
+        "step_up": 0,
+        "skip": 0
+      },
+      "outcomes": {
+        "paid": 44264,
+        "disputed": 285,
+        "liability_shifted": 0,
+        "dispute_avoided": 0,
+        "customer_lost": 0
+      },
+      "cost_per_1k": 514.0207973242946,
+      "dispute_ratio": 0.006397449998877641,
+      "savings_per_1k": {
+        "estimate": 0.0,
+        "low": 0.0,
+        "high": 0.0,
+        "level": 0.95
+      }
+    },
+    "remind_all": {
+      "label": "Remind everyone",
+      "actions": {
+        "charge": 0,
+        "remind": 44549,
+        "step_up": 0,
+        "skip": 0
+      },
+      "outcomes": {
+        "paid": 43823,
+        "disputed": 182,
+        "liability_shifted": 0,
+        "dispute_avoided": 103,
+        "customer_lost": 441
+      },
+      "cost_per_1k": 1639.337291521696,
+      "dispute_ratio": 0.00413589364844904,
+      "savings_per_1k": {
+        "estimate": -1125.3164941974012,
+        "low": -1251.2404290780942,
+        "high": -994.8125022447197,
+        "level": 0.95
+      }
+    },
+    "step_up_all": {
+      "label": "Step-up everyone",
+      "actions": {
+        "charge": 0,
+        "remind": 0,
+        "step_up": 44549,
+        "skip": 0
+      },
+      "outcomes": {
+        "paid": 37607,
+        "disputed": 163,
+        "liability_shifted": 14,
+        "dispute_avoided": 108,
+        "customer_lost": 6657
+      },
+      "cost_per_1k": 5278.869817504321,
+      "dispute_ratio": 0.004684522549227186,
+      "savings_per_1k": {
+        "estimate": -4764.849020180028,
+        "low": -4891.107774585287,
+        "high": -4636.246723271004,
+        "level": 0.95
+      }
+    },
+    "block_rule": {
+      "label": "Charge or skip (cbp evaluate rule)",
+      "actions": {
+        "charge": 44507,
+        "remind": 0,
+        "step_up": 0,
+        "skip": 42
+      },
+      "outcomes": {
+        "paid": 44250,
+        "disputed": 257,
+        "liability_shifted": 0,
+        "dispute_avoided": 28,
+        "customer_lost": 14
+      },
+      "cost_per_1k": 467.66842128891784,
+      "dispute_ratio": 0.005774372570606871,
+      "savings_per_1k": {
+        "estimate": 46.35237603537677,
+        "low": 16.623294013333638,
+        "high": 79.10138583357651,
+        "level": 0.95
+      }
+    },
+    "intervention": {
+      "label": "Intervention policy (four actions)",
+      "actions": {
+        "charge": 43308,
+        "remind": 1204,
+        "step_up": 2,
+        "skip": 35
+      },
+      "outcomes": {
+        "paid": 44246,
+        "disputed": 229,
+        "liability_shifted": 0,
+        "dispute_avoided": 56,
+        "customer_lost": 18
+      },
+      "cost_per_1k": 414.08939594603703,
+      "dispute_ratio": 0.005148960089938167,
+      "savings_per_1k": {
+        "estimate": 99.93140137825762,
+        "low": 49.588450919212555,
+        "high": 151.29812397584678,
+        "level": 0.95
+      }
+    },
+    "perfect_foresight": {
+      "label": "Perfect foresight (lower bound)",
+      "actions": {
+        "charge": 44264,
+        "remind": 0,
+        "step_up": 0,
+        "skip": 285
+      },
+      "outcomes": {
+        "paid": 44264,
+        "disputed": 0,
+        "liability_shifted": 0,
+        "dispute_avoided": 285,
+        "customer_lost": 0
+      },
+      "cost_per_1k": 0.639744999887764,
+      "dispute_ratio": 0.0,
+      "savings_per_1k": {
+        "estimate": 513.3810523244068,
+        "low": 479.45352308693805,
+        "high": 548.9037352129117,
+        "level": 0.95
+      }
+    }
+  },
+  "intervention_vs_block_rule_per_1k": {
+    "estimate": 53.579025342880854,
+    "low": 9.352110036139967,
+    "high": 97.30853750925947,
+    "level": 0.95
+  },
+  "drivers": [
+    {
+      "driver": "forgotten",
+      "n": 110,
+      "actions": {
+        "charge": 51,
+        "remind": 58,
+        "step_up": 1,
+        "skip": 0
+      },
+      "avoided": 29
+    },
+    {
+      "driver": "billed_after_cancel",
+      "n": 27,
+      "actions": {
+        "charge": 0,
+        "remind": 0,
+        "step_up": 0,
+        "skip": 27
+      },
+      "avoided": 27
+    },
+    {
+      "driver": "serial",
+      "n": 12,
+      "actions": {
+        "charge": 6,
+        "remind": 6,
+        "step_up": 0,
+        "skip": 0
+      },
+      "avoided": 0
+    },
+    {
+      "driver": "stolen_card",
+      "n": 7,
+      "actions": {
+        "charge": 4,
+        "remind": 3,
+        "step_up": 0,
+        "skip": 0
+      },
+      "avoided": 0
+    },
+    {
+      "driver": "service",
+      "n": 129,
+      "actions": {
+        "charge": 129,
+        "remind": 0,
+        "step_up": 0,
+        "skip": 0
+      },
+      "avoided": 0
+    }
+  ],
+  "price_points": [
+    {
+      "amount_usd": 9.99,
+      "n": 14290,
+      "mean_score": 0.005646885628724031,
+      "observed": 0.005038488453463961,
+      "n_train": 34794
+    },
+    {
+      "amount_usd": 14.99,
+      "n": 14808,
+      "mean_score": 0.0065686900724273405,
+      "observed": 0.005199891950297137,
+      "n_train": 36292
+    },
+    {
+      "amount_usd": 19.99,
+      "n": 14437,
+      "mean_score": 0.007124240285910327,
+      "observed": 0.004710119830989818,
+      "n_train": 34569
+    },
+    {
+      "amount_usd": 99.99,
+      "n": 337,
+      "mean_score": 0.07430375169799704,
+      "observed": 0.0712166172106825,
+      "n_train": 544
+    },
+    {
+      "amount_usd": 149.99,
+      "n": 332,
+      "mean_score": 0.08083433938009725,
+      "observed": 0.060240963855421686,
+      "n_train": 581
+    },
+    {
+      "amount_usd": 199.99,
+      "n": 345,
+      "mean_score": 0.09024031115508782,
+      "observed": 0.06956521739130435,
+      "n_train": 560
+    }
+  ],
+  "category_mix": {
+    "categories": [
+      "consumer",
+      "fraud"
+    ],
+    "bins": [
+      "< 0.6%",
+      "0.6% \u2013 6.4%",
+      "\u2265 6.4%"
+    ],
+    "shares": [
+      [
+        0.8828865642366787,
+        0.11711343576332134
+      ],
+      [
+        0.8046401049352353,
+        0.1953598950647647
+      ],
+      [
+        0.8859921542987904,
+        0.11400784570120955
+      ]
+    ],
+    "counts": [
+      [
+        280,
+        37
+      ],
+      [
+        254,
+        62
+      ],
+      [
+        281,
+        36
+      ]
+    ]
+  },
+  "scenarios": [
+    {
+      "name": "as assumed",
+      "intervention_per_1k": {
+        "estimate": 99.93140137825762,
+        "low": 49.588450919212555,
+        "high": 151.29812397584678,
+        "level": 0.95
+      },
+      "block_rule_per_1k": 46.35237603537677,
+      "perfect_foresight_per_1k": 513.3810523244068
+    },
+    {
+      "name": "reminders half as effective",
+      "intervention_per_1k": {
+        "estimate": 53.383891894318594,
+        "low": 10.04002250331096,
+        "high": 100.69081797571205,
+        "level": 0.95
+      },
+      "block_rule_per_1k": 46.35237603537677,
+      "perfect_foresight_per_1k": 513.3810523244068
+    },
+    {
+      "name": "reminder cancellations \u00d73",
+      "intervention_per_1k": {
+        "estimate": -22.535994073941087,
+        "low": -96.72580669599765,
+        "high": 48.03172321488694,
+        "level": 0.95
+      },
+      "block_rule_per_1k": 46.35237603537677,
+      "perfect_foresight_per_1k": 513.3810523244068
+    },
+    {
+      "name": "step-up abandonment \u00d72",
+      "intervention_per_1k": {
+        "estimate": 99.93140137825762,
+        "low": 49.588450919212555,
+        "high": 151.29812397584678,
+        "level": 0.95
+      },
+      "block_rule_per_1k": 46.35237603537677,
+      "perfect_foresight_per_1k": 513.3810523244068
+    },
+    {
+      "name": "step-up abandonment \u00d70.5",
+      "intervention_per_1k": {
+        "estimate": 99.93140137825762,
+        "low": 49.588450919212555,
+        "high": 151.29812397584678,
+        "level": 0.95
+      },
+      "block_rule_per_1k": 46.35237603537677,
+      "perfect_foresight_per_1k": 513.3810523244068
+    },
+    {
+      "name": "everything half as effective",
+      "intervention_per_1k": {
+        "estimate": 53.383891894318594,
+        "low": 10.04002250331096,
+        "high": 100.69081797571205,
+        "level": 0.95
+      },
+      "block_rule_per_1k": 46.35237603537677,
+      "perfect_foresight_per_1k": 513.3810523244068
+    }
+  ],
+  "world": {
+    "charge": {
+      "avoid": {
+        "forgotten": 0.0,
+        "billed_after_cancel": 0.0,
+        "serial": 0.0,
+        "stolen_card": 0.0,
+        "service": 0.0
+      },
+      "legit_loss": 0.0,
+      "loss_kind": "decline",
+      "fee_usd": 0.0,
+      "liability_shift": false
+    },
+    "remind": {
+      "avoid": {
+        "forgotten": 0.55,
+        "billed_after_cancel": 0.9,
+        "serial": 0.05,
+        "stolen_card": 0.0,
+        "service": 0.2
+      },
+      "legit_loss": 0.01,
+      "loss_kind": "cancel",
+      "fee_usd": 0.02,
+      "liability_shift": false
+    },
+    "step_up": {
+      "avoid": {
+        "forgotten": 0.6,
+        "billed_after_cancel": 0.95,
+        "serial": 0.1,
+        "stolen_card": 0.9,
+        "service": 0.1
+      },
+      "legit_loss": 0.15,
+      "loss_kind": "decline",
+      "fee_usd": 0.15,
+      "liability_shift": true
+    },
+    "skip": {
+      "avoid": {
+        "forgotten": 1.0,
+        "billed_after_cancel": 1.0,
+        "serial": 1.0,
+        "stolen_card": 1.0,
+        "service": 1.0
+      },
+      "legit_loss": 1.0,
+      "loss_kind": "decline",
+      "fee_usd": 0.1,
+      "liability_shift": false
+    }
+  },
+  "beliefs": {
+    "charge": {
+      "avoid": {
+        "fraud": 0.0,
+        "consumer": 0.0,
+        "processing": 0.0
+      },
+      "legit_loss": 0.0,
+      "loss_kind": "decline",
+      "fee_usd": 0.0,
+      "liability_shift": false
+    },
+    "remind": {
+      "avoid": {
+        "fraud": 0.1,
+        "consumer": 0.5,
+        "processing": 0.5
+      },
+      "legit_loss": 0.01,
+      "loss_kind": "cancel",
+      "fee_usd": 0.02,
+      "liability_shift": false
+    },
+    "step_up": {
+      "avoid": {
+        "fraud": 0.5,
+        "consumer": 0.5,
+        "processing": 0.5
+      },
+      "legit_loss": 0.15,
+      "loss_kind": "decline",
+      "fee_usd": 0.15,
+      "liability_shift": true
+    },
+    "skip": {
+      "avoid": {
+        "fraud": 1.0,
+        "consumer": 1.0,
+        "processing": 1.0
+      },
+      "legit_loss": 1.0,
+      "loss_kind": "decline",
+      "fee_usd": 0.1,
+      "liability_shift": false
+    }
+  },
+  "caveats": [
+    "Action effects are assumptions, not measurements; the scenario table shows how the fixed policy fares when they are wrong."
+  ]
+}

@@ -15,6 +15,8 @@ Subcommands, in pipeline order:
 ``cbp serve``     run the HTTP scoring service (``/v1/score``, ``/v1/explain``)
 ``cbp monitor``   score/feature drift and label-delayed calibration after the training date
 ``cbp backtest``  walk-forward retraining backtest and a data-backed retraining cadence
+``cbp intervene`` pre-billing policy (charge, remind, step-up or skip each renewal), evaluated
+                  on synthetic counterfactual outcomes
 ``cbp benchmark`` the baseline models on the public Kaggle chargeback dataset (you download it)
 
 ``cbp demo`` runs all of the above except ``serve`` on a fresh dataset, narrating each step.
@@ -429,6 +431,25 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     bt.add_argument("--resamples", type=int, default=bt_defaults.n_resamples)
     bt.add_argument("--seed", type=int, default=bt_defaults.seed)
+
+    iv = sub.add_parser(
+        "intervene",
+        help="Choose charge, remind, step-up or skip per renewal and evaluate it offline.",
+        description="Fit a pre-billing intervention policy on training-window renewals and "
+        "replay it on test-window renewals against synthetic counterfactual outcomes, next to "
+        "the charge-or-skip rule and perfect foresight (see docs/intervention.md). Annual plans "
+        "first renew after a year, so use a long history: `cbp generate --days 1095`.",
+    )
+    iv.add_argument("--data", type=Path, default=Path("data"), help="directory of dataset CSVs")
+    iv.add_argument(
+        "--features", type=Path, default=Path("data/features.csv"), help="feature table CSV"
+    )
+    iv.add_argument(
+        "--out", type=Path, default=Path("artifacts/intervention"), help="artifact directory"
+    )
+    iv.add_argument("--model", choices=[k.value for k in ModelKind], default=ModelKind.LOGREG)
+    iv.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
+    iv.add_argument("--seed", type=int, default=0)
 
     bm = sub.add_parser(
         "benchmark",
@@ -1179,6 +1200,56 @@ def _cmd_backtest(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
     return 0
 
 
+def _cmd_intervene(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from chargeback_prediction.evaluation.run import read_dispute_categories
+    from chargeback_prediction.intervention import (
+        ACTIONS,
+        InterventionConfig,
+        PolicyName,
+        run_intervention,
+    )
+    from chargeback_prediction.intervention.report import write_artifacts
+
+    try:
+        matrix = FeatureMatrix.read_csv(args.features)
+        categories = read_dispute_categories(args.features)
+        dataset = read_dataset(args.data)
+    except FileNotFoundError as exc:
+        parser.error(f"{exc.filename or exc} not found; run `cbp generate` and `cbp features`")
+    except ValueError as exc:
+        parser.error(str(exc))
+    try:
+        report = run_intervention(
+            matrix,
+            dataset,
+            categories,
+            InterventionConfig(
+                model=ModelKind(args.model), n_resamples=args.resamples, seed=args.seed
+            ),
+        )
+    except (ValueError, KeyError) as exc:
+        parser.error(str(exc).strip("'\""))
+    paths = write_artifacts(report, args.out)
+
+    print(
+        f"{report.n_test_renewals:,} test-window renewals ({report.test_disputes} disputed); "
+        f"policy fit on {report.n_train_renewals:,} training renewals\n"
+    )
+    head = "".join(f"{a!s:>9}" for a in ACTIONS)
+    print(f"{'policy':<38}{head}{'saving/1k [95% CI]':>26}")
+    for name in PolicyName:
+        r = report[name]
+        counts = r.realised.action_counts()
+        s = r.savings_per_1k
+        ci = f"{s.estimate:,.0f} [{s.low:,.0f}, {s.high:,.0f}]"
+        print(f"{name.label:<38}" + "".join(f"{counts[str(a)]:>9,}" for a in ACTIONS) + f"{ci:>26}")
+    print(f"\n{report.headline()}")
+    for note in report.caveats():
+        print(f"caveat: {note}")
+    print(f"wrote {paths['report']}, {paths['metrics'].name}, {paths['figure'].name}")
+    return 0
+
+
 def _cmd_benchmark(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from chargeback_prediction.benchmark import load_transactions, run_benchmark, write_artifacts
 
@@ -1284,6 +1355,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_monitor(args, parser)
     if args.command == "backtest":
         return _cmd_backtest(args, parser)
+    if args.command == "intervene":
+        return _cmd_intervene(args, parser)
     if args.command == "demo":
         return _cmd_demo(args, parser)
     raise AssertionError(f"unhandled command {args.command!r}")  # pragma: no cover
