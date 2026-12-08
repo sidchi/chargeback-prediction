@@ -9,6 +9,15 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **`cbp intervene`**: a pre-billing intervention policy that picks charge, reminder email,
+  3DS step-up or skip for each renewal by expected cost, from the calibrated score, the amount,
+  per-action fees and effects, and the fraud/consumer mix of disputes by score bin. With only
+  charge and skip it is exactly the `cbp evaluate` block rule. It is evaluated on synthetic
+  counterfactual outcomes drawn from each customer's hidden dispute driver, with common random
+  numbers so policy comparisons are paired, against charge-or-skip and perfect foresight. The
+  report adds a per-price calibration check (and a caveat when a plan never renewed in the
+  training window) and replays the same decisions in worlds where the assumed effects are
+  wrong. See `docs/intervention.md`.
 - **Online features**: `OnlineFeatureStore` computes the 30 features for one authorization from
   incremental per-customer state (sliding windows that evict on write, O(1) tallies), and the
   batch pipeline and the store now share one formula (`features/vector.py`). `cbp features

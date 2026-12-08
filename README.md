@@ -94,11 +94,13 @@ uv run cbp serve        # 8. the same model over HTTP: /v1/score, /v1/explain, d
 Also useful: `cbp reason-codes` (the modeled reason codes), `cbp playbook` (backtest the
 representment rules against ground truth), `cbp evidence` with no id (packet readiness for
 every dispute), `cbp monitor` (score and feature drift after the training date, plus a
-calibration check once dispute labels mature; see [docs/monitoring.md](docs/monitoring.md)) and
+calibration check once dispute labels mature; see [docs/monitoring.md](docs/monitoring.md)),
 `cbp backtest` (walk-forward retraining and a priced retraining cadence; see
-[docs/backtest.md](docs/backtest.md)) and `cbp registry` (versioned models, a champion/challenger
+[docs/backtest.md](docs/backtest.md)), `cbp registry` (versioned models, a champion/challenger
 promotion gate priced in dollars, rollback and shadow scoring; see
-[docs/registry.md](docs/registry.md)). Every command takes `--help`.
+[docs/registry.md](docs/registry.md)) and `cbp intervene` (charge, remind, step-up or skip each
+renewal, evaluated on synthetic counterfactual outcomes; see
+[docs/intervention.md](docs/intervention.md)). Every command takes `--help`.
 
 ## Architecture
 
@@ -150,6 +152,7 @@ invariants the tests enforce, is in [docs/architecture.md](docs/architecture.md)
 | [docs/online-features.md](docs/online-features.md) | online feature store, batch/online parity check, raw-authorization scoring and event ingestion |
 | [docs/monitoring.md](docs/monitoring.md), [report](docs/monitoring/report.md) | drift (PSI) and label-delayed calibration monitoring; what it finds on the default data |
 | [docs/backtest.md](docs/backtest.md), [report](docs/backtest/report.md) | walk-forward backtest: how the model ages and how often to retrain, priced in dollars |
+| [docs/intervention.md](docs/intervention.md), [report](docs/intervention/report.md) | pre-billing intervention policy: four actions per renewal, counterfactual evaluation, what reminders are worth and how fragile that is |
 | [docs/registry.md](docs/registry.md) | model registry: verified versions, promotion gate on paired-bootstrap savings, shadow scoring, rollback |
 | [docs/benchmark.md](docs/benchmark.md), [report](docs/benchmark/report.md) | the baselines on a public dataset of real (truncated) card transactions: what transfers from the synthetic data and what doesn't |
 | [CHANGELOG.md](CHANGELOG.md) | what shipped in each release |
@@ -501,6 +504,7 @@ src/chargeback_prediction/   package (src layout, typed: py.typed)
   registry/                  versioned model store, feature-spec fingerprint, promotion gate, shadow log
   monitoring/                PSI drift, label-delayed calibration test, monitoring report
   backtest/                  walk-forward retraining backtest, cadence pricing, report
+  intervention/              pre-billing actions, expected-cost planner, counterfactual simulator, report
   benchmark/                 Kaggle dataset loader, point-in-time card features, benchmark report
   demo/                      `cbp demo` tour and its asciinema / animated-SVG recorder
   cli.py                     `cbp` command-line entry point
@@ -519,6 +523,7 @@ docs/service.md              scoring service: endpoints, configuration, design n
 docs/online-features.md      online feature store, parity with the batch pipeline, event API
 docs/monitoring.md           drift and calibration monitoring (report in docs/monitoring/)
 docs/backtest.md             walk-forward backtest and retraining cadence (report in docs/backtest/)
+docs/intervention.md         pre-billing intervention policy (report in docs/intervention/)
 docs/benchmark.md            public-dataset benchmark (aggregate report in docs/benchmark/)
 docs/registry.md             model registry, champion/challenger promotion gate, shadow scoring
 examples/                    sample request bodies for the scoring and event endpoints (synthetic)
