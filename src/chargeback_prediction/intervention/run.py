@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
+from itertools import pairwise
 
 import numpy as np
 import numpy.typing as npt
@@ -404,18 +405,37 @@ def _price_points(
     return tuple(rows)
 
 
+SCORE_BANDS: tuple[float, ...] = (0.0, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0)
+"""Score band edges for :func:`action_shares_by_score`. Most renewals score under 1%, so the
+bands are roughly logarithmic: equal-count deciles would put every intervention in one bin."""
+
+
+@dataclass(frozen=True, slots=True)
+class ActionShares:
+    labels: tuple[str, ...]
+    counts: npt.NDArray[np.int64]
+    """Renewals per band."""
+    shares: FloatArray
+    """``(bands, len(ACTIONS))``; rows sum to 1 (0 for an empty band)."""
+
+
 def action_shares_by_score(
-    report: InterventionReport, n_bins: int = 10
-) -> tuple[Sequence[str], FloatArray]:
-    """Share of each action per score decile of test renewals: labels and ``(bins, actions)``."""
+    report: InterventionReport, edges: Sequence[float] = SCORE_BANDS
+) -> ActionShares:
+    """Share of each action the intervention policy chose, per score band of test renewals."""
+    e = np.asarray(edges, dtype=np.float64)
+    if e.size < 2 or (np.diff(e) <= 0).any():
+        raise ValueError("edges must be increasing with at least two values")
     p = report.probabilities
-    edges = np.quantile(p, np.linspace(0, 1, n_bins + 1))
-    bins = np.clip(np.searchsorted(edges, p, side="right") - 1, 0, n_bins - 1)
+    bands = np.clip(np.searchsorted(e, p, side="right") - 1, 0, e.size - 2)
     acts = report.intervention.realised.actions
-    shares = np.zeros((n_bins, len(ACTIONS)))
-    for b in range(n_bins):
-        mask = bins == b
-        if mask.any():
-            shares[b] = np.bincount(acts[mask], minlength=len(ACTIONS)) / mask.sum()
-    labels = [f"{edges[b]:.1%}–{edges[b + 1]:.1%}" for b in range(n_bins)]
-    return labels, shares
+    counts = np.bincount(bands, minlength=e.size - 1).astype(np.int64)
+    shares = np.zeros((e.size - 1, len(ACTIONS)))
+    for b in np.flatnonzero(counts):
+        shares[b] = np.bincount(acts[bands == b], minlength=len(ACTIONS)) / counts[b]
+    labels = tuple(f"{_pct_label(lo)}–{_pct_label(hi)}" for lo, hi in pairwise(e.tolist()))
+    return ActionShares(labels=labels, counts=counts, shares=shares)
+
+
+def _pct_label(x: float) -> str:
+    return f"{x * 100:g}%"

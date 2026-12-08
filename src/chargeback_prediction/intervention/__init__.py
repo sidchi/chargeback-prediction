@@ -28,6 +28,8 @@ from chargeback_prediction.intervention.policy import (
     expected_costs,
 )
 from chargeback_prediction.intervention.run import (
+    SCORE_BANDS,
+    ActionShares,
     DriverRow,
     InterventionConfig,
     InterventionReport,
@@ -51,8 +53,10 @@ __all__ = [
     "DEFAULT_SCENARIOS",
     "DISPUTE_DRIVERS",
     "OUTCOMES",
+    "SCORE_BANDS",
     "Action",
     "ActionResponse",
+    "ActionShares",
     "CategoryMix",
     "Driver",
     "DriverRow",

@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import dataclasses
+import json
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from chargeback_prediction.cli import main
 from chargeback_prediction.evaluation import CostModel, row_costs
 from chargeback_prediction.evaluation.run import dispute_categories
 from chargeback_prediction.features import build_features
 from chargeback_prediction.intervention import (
     ACTIONS,
+    SCORE_BANDS,
     Action,
     ActionResponse,
     CategoryMix,
@@ -34,9 +38,15 @@ from chargeback_prediction.intervention import (
     realise,
     run_intervention,
 )
+from chargeback_prediction.intervention.report import (
+    FIGURE,
+    render_markdown,
+    to_json,
+    write_artifacts,
+)
 from chargeback_prediction.modeling import FeatureMatrix
 from chargeback_prediction.reason_codes import DisputeCategory
-from chargeback_prediction.synthetic import GeneratorConfig, generate
+from chargeback_prediction.synthetic import GeneratorConfig, generate, write_dataset
 from chargeback_prediction.synthetic.generator import SyntheticDataset
 from chargeback_prediction.synthetic.schema import Persona
 
@@ -355,12 +365,19 @@ def test_policy_uses_reminders_and_beats_charging_everyone(report: InterventionR
     assert counts["skip"] > 0
     assert report.intervention.savings_per_1k.estimate > 0
     assert report[PolicyName.STEP_UP_ALL].savings_per_1k.high < 0
-    labels, shares = action_shares_by_score(report)
-    assert len(labels) == 10
-    np.testing.assert_allclose(shares.sum(axis=1), 1.0)
-    # The top decile is where skipping happens; the bottom one is charged.
-    assert shares[0, CHARGE] == 1.0
-    assert shares[-1, SKIP] > 0
+    bands = action_shares_by_score(report)
+    assert len(bands.labels) == len(SCORE_BANDS) - 1
+    assert bands.labels[0] == "0%–0.5%"
+    assert bands.counts.sum() == report.n_test_renewals
+    filled = bands.counts > 0
+    np.testing.assert_allclose(bands.shares[filled].sum(axis=1), 1.0)
+    np.testing.assert_allclose(bands.shares[~filled], 0.0)
+    # The lowest band is charged; skipping happens only at the top.
+    assert bands.shares[0, CHARGE] == 1.0
+    top = np.flatnonzero(filled)[-1]
+    assert bands.shares[top, SKIP] > 0
+    with pytest.raises(ValueError, match="increasing"):
+        action_shares_by_score(report, (0.5, 0.1))
 
 
 def test_price_points_cover_the_plans(report: InterventionReport) -> None:
@@ -398,3 +415,45 @@ def test_config_and_input_validation(dataset: SyntheticDataset) -> None:
             dispute_categories(table),
             InterventionConfig(n_resamples=1),
         )
+
+
+# ------------------------------------------------------------ report + CLI
+
+
+def test_artifacts_render_and_round_trip(report: InterventionReport, tmp_path: Path) -> None:
+    paths = write_artifacts(report, tmp_path / "out")
+    assert {p.name for p in paths.values()} == {"report.md", "intervention.json", FIGURE}
+    assert paths["figure"].stat().st_size > 10_000
+    md = paths["report"].read_text(encoding="utf-8")
+    assert report.headline() in md
+    for name in PolicyName:
+        assert name.label in md
+    assert "## If the assumed effects are wrong" in md
+    assert "Forgotten subscription (friendly fraud)" in md
+    assert render_markdown(report, figure=None).count("![") == 0
+    data = json.loads(paths["metrics"].read_text(encoding="utf-8"))
+    assert data == to_json(report)
+    assert data["test_disputes"] == report.test_disputes
+    assert set(data["policies"]) == {str(n) for n in PolicyName}
+    assert data["policies"]["intervention"]["savings_per_1k"]["estimate"] == pytest.approx(
+        report.intervention.savings_per_1k.estimate
+    )
+    assert data["world"]["remind"]["avoid"]["forgotten"] == 0.55
+
+
+def test_cli_intervene(
+    dataset: SyntheticDataset, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data, feats, out = tmp_path / "data", tmp_path / "features.csv", tmp_path / "out"
+    write_dataset(dataset, data)
+    build_features(dataset).write_csv(feats)
+    args = ["intervene", "--data", str(data), "--features", str(feats), "--out", str(out)]
+    assert main([*args, "--resamples", "20"]) == 0
+    printed = capsys.readouterr().out
+    assert "Intervention policy (four actions)" in printed
+    assert "wrote" in printed
+    assert (out / "report.md").exists()
+
+    with pytest.raises(SystemExit):
+        main(["intervene", "--data", str(data), "--features", str(tmp_path / "missing.csv")])
+    assert "not found" in capsys.readouterr().err
