@@ -1,0 +1,425 @@
+{
+  "as_of": "2027-12-01T00:00:00+00:00",
+  "status": "warn",
+  "headline": "Mastercard ECM is close to identifying this merchant in 2027-12 (probability 31%, ratio 1.43% [1.26%, 1.61%]).",
+  "config": {
+    "model": "logreg",
+    "interval": 0.8,
+    "recalibrate": true,
+    "seed": 0,
+    "n_sims": 20000,
+    "programmes": {
+      "visa_vamp": {
+        "ratio_threshold": 0.015,
+        "min_count": 1500
+      },
+      "mastercard_ecm": {
+        "ratio_threshold": 0.015,
+        "min_count": 100
+      },
+      "mastercard_hecm": {
+        "ratio_threshold": 0.03,
+        "min_count": 300
+      }
+    }
+  },
+  "training": {
+    "rows": 578851,
+    "disputes": 7477
+  },
+  "multiplier": 0.8423189110205606,
+  "dispersion": 0.0,
+  "months": [
+    {
+      "month": "2027-12",
+      "programme": "visa_vamp",
+      "arrived": 0,
+      "expected_booked": 254.76211905224483,
+      "expected_unbooked": 22.896690968051885,
+      "count": {
+        "low": 247.0,
+        "median": 277.0,
+        "high": 308.0
+      },
+      "transactions": {
+        "low": 13417.0,
+        "median": 13565.0,
+        "high": 13715.0
+      },
+      "ratio": {
+        "low": 0.018207386573902747,
+        "median": 0.02040665432400207,
+        "high": 0.022710784254334423
+      },
+      "probability": 0.0,
+      "headroom": 1223,
+      "status": "ok"
+    },
+    {
+      "month": "2027-12",
+      "programme": "mastercard_ecm",
+      "arrived": 0,
+      "expected_booked": 117.51645311684034,
+      "expected_unbooked": 10.794939011589223,
+      "count": {
+        "low": 113.0,
+        "median": 128.0,
+        "high": 144.0
+      },
+      "transactions": {
+        "low": 8969.0,
+        "median": 8969.0,
+        "high": 8969.0
+      },
+      "ratio": {
+        "low": 0.012598951945590367,
+        "median": 0.014271379195005018,
+        "high": 0.016055301594380643
+      },
+      "probability": 0.30665,
+      "headroom": 7,
+      "status": "warn"
+    },
+    {
+      "month": "2027-12",
+      "programme": "mastercard_hecm",
+      "arrived": 0,
+      "expected_booked": 117.51645311684034,
+      "expected_unbooked": 10.794939011589223,
+      "count": {
+        "low": 113.0,
+        "median": 128.0,
+        "high": 144.0
+      },
+      "transactions": {
+        "low": 8969.0,
+        "median": 8969.0,
+        "high": 8969.0
+      },
+      "ratio": {
+        "low": 0.012598951945590367,
+        "median": 0.014271379195005018,
+        "high": 0.016055301594380643
+      },
+      "probability": 0.0,
+      "headroom": 172,
+      "status": "ok"
+    },
+    {
+      "month": "2028-01",
+      "programme": "visa_vamp",
+      "arrived": 0,
+      "expected_booked": 132.14906366162654,
+      "expected_unbooked": 140.06426331476763,
+      "count": {
+        "low": 243.0,
+        "median": 272.0,
+        "high": 302.0
+      },
+      "transactions": {
+        "low": 13416.0,
+        "median": 13564.0,
+        "high": 13714.0
+      },
+      "ratio": {
+        "low": 0.017891298797795007,
+        "median": 0.02003717484962497,
+        "high": 0.02230127856740491
+      },
+      "probability": 0.0,
+      "headroom": 1228,
+      "status": "ok"
+    },
+    {
+      "month": "2028-01",
+      "programme": "mastercard_ecm",
+      "arrived": 0,
+      "expected_booked": 63.433053572004276,
+      "expected_unbooked": 66.03509573919601,
+      "count": {
+        "low": 114.0,
+        "median": 129.0,
+        "high": 146.0
+      },
+      "transactions": {
+        "low": 8977.0,
+        "median": 9102.0,
+        "high": 9221.0
+      },
+      "ratio": {
+        "low": 0.012498629536235062,
+        "median": 0.014204073778232653,
+        "high": 0.01603295801672679
+      },
+      "probability": 0.2837,
+      "headroom": 8,
+      "status": "warn"
+    },
+    {
+      "month": "2028-01",
+      "programme": "mastercard_hecm",
+      "arrived": 0,
+      "expected_booked": 63.433053572004276,
+      "expected_unbooked": 66.03509573919601,
+      "count": {
+        "low": 114.0,
+        "median": 129.0,
+        "high": 146.0
+      },
+      "transactions": {
+        "low": 8977.0,
+        "median": 9102.0,
+        "high": 9221.0
+      },
+      "ratio": {
+        "low": 0.012498629536235062,
+        "median": 0.014204073778232653,
+        "high": 0.01603295801672679
+      },
+      "probability": 0.0,
+      "headroom": 171,
+      "status": "ok"
+    },
+    {
+      "month": "2028-02",
+      "programme": "visa_vamp",
+      "arrived": 0,
+      "expected_booked": 37.45145790069267,
+      "expected_unbooked": 212.13258987770612,
+      "count": {
+        "low": 222.0,
+        "median": 249.0,
+        "high": 278.0
+      },
+      "transactions": {
+        "low": 12547.0,
+        "median": 12692.0,
+        "high": 12836.0
+      },
+      "ratio": {
+        "low": 0.017463513899242073,
+        "median": 0.01963915056682101,
+        "high": 0.021930311968657634
+      },
+      "probability": 0.0,
+      "headroom": 1251,
+      "status": "ok"
+    },
+    {
+      "month": "2028-02",
+      "programme": "mastercard_ecm",
+      "arrived": 0,
+      "expected_booked": 18.42145419029209,
+      "expected_unbooked": 100.01263384720187,
+      "count": {
+        "low": 103.0,
+        "median": 118.0,
+        "high": 134.0
+      },
+      "transactions": {
+        "low": 8976.0,
+        "median": 9101.0,
+        "high": 9223.0
+      },
+      "ratio": {
+        "low": 0.0113547703317738,
+        "median": 0.012989896746974575,
+        "high": 0.014686410282824934
+      },
+      "probability": 0.0658,
+      "headroom": 19,
+      "status": "warn"
+    },
+    {
+      "month": "2028-02",
+      "programme": "mastercard_hecm",
+      "arrived": 0,
+      "expected_booked": 18.42145419029209,
+      "expected_unbooked": 100.01263384720187,
+      "count": {
+        "low": 103.0,
+        "median": 118.0,
+        "high": 134.0
+      },
+      "transactions": {
+        "low": 8976.0,
+        "median": 9101.0,
+        "high": 9223.0
+      },
+      "ratio": {
+        "low": 0.0113547703317738,
+        "median": 0.012989896746974575,
+        "high": 0.014686410282824934
+      },
+      "probability": 0.0,
+      "headroom": 182,
+      "status": "ok"
+    }
+  ],
+  "backtest": {
+    "origins": [
+      "2025-11",
+      "2025-12",
+      "2026-01",
+      "2026-02",
+      "2026-03",
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+      "2027-01",
+      "2027-02",
+      "2027-03",
+      "2027-04",
+      "2027-05",
+      "2027-06",
+      "2027-07",
+      "2027-08",
+      "2027-09",
+      "2027-10",
+      "2027-11"
+    ],
+    "scores": [
+      {
+        "programme": "visa_vamp",
+        "horizon": 1,
+        "months": 25,
+        "error_bps": 19.943298027139928,
+        "uncorrected_error_bps": 34.33101170768489,
+        "persistence_error_bps": 23.687604292125165,
+        "coverage": 0.88,
+        "identified": 0,
+        "alerted": 0,
+        "warned": 0,
+        "false_alerts": 0,
+        "persistence_caught": 0,
+        "persistence_false": 0
+      },
+      {
+        "programme": "visa_vamp",
+        "horizon": 2,
+        "months": 24,
+        "error_bps": 31.21331674756545,
+        "uncorrected_error_bps": 33.665869302595134,
+        "persistence_error_bps": 33.96572839066923,
+        "coverage": 0.5416666666666666,
+        "identified": 0,
+        "alerted": 0,
+        "warned": 0,
+        "false_alerts": 0,
+        "persistence_caught": 0,
+        "persistence_false": 0
+      },
+      {
+        "programme": "visa_vamp",
+        "horizon": 3,
+        "months": 23,
+        "error_bps": 32.80863429997707,
+        "uncorrected_error_bps": 34.310017695838894,
+        "persistence_error_bps": 34.541351381952545,
+        "coverage": 0.5652173913043478,
+        "identified": 0,
+        "alerted": 0,
+        "warned": 0,
+        "false_alerts": 0,
+        "persistence_caught": 0,
+        "persistence_false": 0
+      },
+      {
+        "programme": "mastercard_ecm",
+        "horizon": 1,
+        "months": 25,
+        "error_bps": 15.789925838279046,
+        "uncorrected_error_bps": 20.271862220070346,
+        "persistence_error_bps": 20.147221915836994,
+        "coverage": 0.76,
+        "identified": 3,
+        "alerted": 2,
+        "warned": 2,
+        "false_alerts": 2,
+        "persistence_caught": 2,
+        "persistence_false": 1
+      },
+      {
+        "programme": "mastercard_ecm",
+        "horizon": 2,
+        "months": 24,
+        "error_bps": 18.995004557621105,
+        "uncorrected_error_bps": 19.66422238548055,
+        "persistence_error_bps": 25.029338228547715,
+        "coverage": 0.7083333333333334,
+        "identified": 3,
+        "alerted": 1,
+        "warned": 2,
+        "false_alerts": 2,
+        "persistence_caught": 1,
+        "persistence_false": 2
+      },
+      {
+        "programme": "mastercard_ecm",
+        "horizon": 3,
+        "months": 23,
+        "error_bps": 22.12023899855096,
+        "uncorrected_error_bps": 21.075351460489472,
+        "persistence_error_bps": 26.49733186358406,
+        "coverage": 0.8260869565217391,
+        "identified": 3,
+        "alerted": 0,
+        "warned": 2,
+        "false_alerts": 2,
+        "persistence_caught": 0,
+        "persistence_false": 3
+      },
+      {
+        "programme": "mastercard_hecm",
+        "horizon": 1,
+        "months": 25,
+        "error_bps": 15.789925838279046,
+        "uncorrected_error_bps": 20.271862220070346,
+        "persistence_error_bps": 20.147221915836994,
+        "coverage": 0.76,
+        "identified": 0,
+        "alerted": 0,
+        "warned": 0,
+        "false_alerts": 0,
+        "persistence_caught": 0,
+        "persistence_false": 0
+      },
+      {
+        "programme": "mastercard_hecm",
+        "horizon": 2,
+        "months": 24,
+        "error_bps": 18.995004557621105,
+        "uncorrected_error_bps": 19.66422238548055,
+        "persistence_error_bps": 25.029338228547715,
+        "coverage": 0.7083333333333334,
+        "identified": 0,
+        "alerted": 0,
+        "warned": 0,
+        "false_alerts": 0,
+        "persistence_caught": 0,
+        "persistence_false": 0
+      },
+      {
+        "programme": "mastercard_hecm",
+        "horizon": 3,
+        "months": 23,
+        "error_bps": 22.12023899855096,
+        "uncorrected_error_bps": 21.075351460489472,
+        "persistence_error_bps": 26.49733186358406,
+        "coverage": 0.8260869565217391,
+        "identified": 0,
+        "alerted": 0,
+        "warned": 0,
+        "false_alerts": 0,
+        "persistence_caught": 0,
+        "persistence_false": 0
+      }
+    ]
+  }
+}
