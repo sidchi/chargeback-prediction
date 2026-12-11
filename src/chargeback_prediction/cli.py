@@ -17,6 +17,8 @@ Subcommands, in pipeline order:
 ``cbp backtest``  walk-forward retraining backtest and a data-backed retraining cadence
 ``cbp intervene`` pre-billing policy (charge, remind, step-up or skip each renewal), evaluated
                   on synthetic counterfactual outcomes
+``cbp early-warning`` forecast the monthly Visa/Mastercard dispute ratios and warn before a
+                  monitoring programme's threshold is reached
 ``cbp benchmark`` the baseline models on the public Kaggle chargeback dataset (you download it)
 
 ``cbp demo`` runs all of the above except ``serve`` on a fresh dataset, narrating each step.
@@ -31,6 +33,7 @@ import math
 import os
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -450,6 +453,46 @@ def _build_parser() -> argparse.ArgumentParser:
     iv.add_argument("--model", choices=[k.value for k in ModelKind], default=ModelKind.LOGREG)
     iv.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
     iv.add_argument("--seed", type=int, default=0)
+
+    ew = sub.add_parser(
+        "early-warning",
+        help="Forecast monthly network dispute ratios and warn before a threshold is crossed.",
+        description="Forecast the next months' dispute counts and ratios for Visa VAMP and "
+        "Mastercard ECM/HECM from the scores of charges still inside their dispute window, and "
+        "backtest the forecast month by month (see docs/early-warning.md). The count floors "
+        "need volume: `cbp generate --customers 60000 --days 1095`.",
+    )
+    ew.add_argument(
+        "--data", type=Path, default=Path("data/synthetic"), help="directory of dataset CSVs"
+    )
+    ew.add_argument(
+        "--out", type=Path, default=Path("artifacts/early-warning"), help="artifact directory"
+    )
+    ew.add_argument(
+        "--as-of", type=_utc_date, help="forecast date, YYYY-MM-DD (default: end of the data)"
+    )
+    ew.add_argument("--horizon", type=int, default=3, help="months to forecast")
+    ew.add_argument("--model", choices=[k.value for k in ModelKind], default=ModelKind.LOGREG)
+    ew.add_argument(
+        "--threshold",
+        action="append",
+        default=[],
+        metavar="PROGRAMME=BPS:COUNT",
+        help="override a programme's thresholds, e.g. visa_vamp=220:1500 (repeatable)",
+    )
+    ew.add_argument(
+        "--no-recalibrate",
+        action="store_true",
+        help="do not correct the model by the disputes arriving on recent charges",
+    )
+    ew.add_argument("--no-backtest", action="store_true", help="forecast only")
+    ew.add_argument("--seed", type=int, default=0)
+    ew.add_argument(
+        "--fail-on",
+        choices=["never", "warn", "alert"],
+        default="never",
+        help="exit with status 1 if any forecast month reaches this level (for scheduled jobs)",
+    )
 
     bm = sub.add_parser(
         "benchmark",
@@ -1250,6 +1293,67 @@ def _cmd_intervene(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
     return 0
 
 
+def _cmd_early_warning(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from chargeback_prediction.early_warning import (
+        DEFAULT_PROGRAMMES,
+        ForecastConfig,
+        History,
+        backtest,
+        forecast,
+    )
+    from chargeback_prediction.early_warning.report import headline, write_artifacts
+    from chargeback_prediction.monitoring import Status
+
+    programmes = {p.key: p for p in DEFAULT_PROGRAMMES}
+    try:
+        for override in args.threshold:
+            key, _, value = override.partition("=")
+            bps, _, count = value.partition(":")
+            if key not in programmes:
+                parser.error(f"unknown programme {key!r}; choose from {', '.join(programmes)}")
+            programmes[key] = replace(
+                programmes[key], ratio_threshold=float(bps) / 10_000, min_count=int(count)
+            )
+        config = ForecastConfig(
+            programmes=tuple(programmes.values()),
+            model=ModelKind(args.model),
+            horizon_months=args.horizon,
+            recalibrate=not args.no_recalibrate,
+            seed=args.seed,
+        )
+        history = History.from_dataset(read_dataset(args.data))
+        result = forecast(history, args.as_of, config)
+        # A backtest as of a past date must not see past it either.
+        replayed = (
+            None
+            if args.no_backtest
+            else backtest(history.known_at(result.as_of) if args.as_of else history, config)
+        )
+    except FileNotFoundError as exc:
+        parser.error(f"{exc.filename or exc} not found; run `cbp generate`")
+    except ValueError as exc:
+        parser.error(str(exc))
+    paths = write_artifacts(result, replayed, config, args.out)
+
+    print(
+        f"as of {result.as_of:%Y-%m-%d}: model fitted on {result.training_rows:,} matured "
+        f"charges, recent-arrivals multiplier {result.multiplier:.2f}\n"
+    )
+    print(
+        f"{'month':<9}{'programme':<30}{'count':>7}{'trigger':>9}{'ratio':>8}{'P(id)':>7}  status"
+    )
+    for m in result.months:
+        print(
+            f"{m.month!s:<9}{m.programme.name:<30}{m.count.median:>7,.0f}"
+            f"{m.programme.trigger_count(m.transactions.median):>9,}{m.ratio.median:>8.2%}"
+            f"{m.probability:>7.0%}  {m.status.label}"
+        )
+    print(f"\nstatus: {result.status.label}. {headline(result)}")
+    print(f"wrote {paths['report']} and {paths['metrics'].name}")
+    threshold = {"never": None, "warn": Status.WARN, "alert": Status.ALERT}[args.fail_on]
+    return 1 if threshold is not None and result.status >= threshold else 0
+
+
 def _cmd_benchmark(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from chargeback_prediction.benchmark import load_transactions, run_benchmark, write_artifacts
 
@@ -1357,6 +1461,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_backtest(args, parser)
     if args.command == "intervene":
         return _cmd_intervene(args, parser)
+    if args.command == "early-warning":
+        return _cmd_early_warning(args, parser)
     if args.command == "demo":
         return _cmd_demo(args, parser)
     raise AssertionError(f"unhandled command {args.command!r}")  # pragma: no cover
