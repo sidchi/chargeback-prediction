@@ -9,6 +9,13 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **`cbp early-warning`**: forecasts the monthly dispute count and ratio for Visa VAMP and
+  Mastercard ECM/HECM from the scores of charges still inside their dispute window, the
+  charge-to-dispute delay distribution and the expected volume still to come. Intervals include
+  correlated model error, a self-correction from disputes arriving on recent charges, and the
+  networks' different numerators and denominators. A month-by-month backtest compares it with
+  carrying last month's ratio forward, and `--fail-on` gives scheduled jobs an exit code. See
+  `docs/early-warning.md`.
 - **`cbp intervene`**: a pre-billing intervention policy that picks charge, reminder email,
   3DS step-up or skip for each renewal by expected cost, from the calibrated score, the amount,
   per-action fees and effects, and the fraud/consumer mix of disputes by score bin. With only
