@@ -19,6 +19,8 @@ Subcommands, in pipeline order:
                   on synthetic counterfactual outcomes
 ``cbp early-warning`` forecast the monthly Visa/Mastercard dispute ratios and warn before a
                   monitoring programme's threshold is reached
+``cbp winrate``   win-rate model for representment: fight or accept each dispute by expected
+                  recovery net of fees, priced against simpler rules
 ``cbp benchmark`` the baseline models on the public Kaggle chargeback dataset (you download it)
 
 ``cbp demo`` runs all of the above except ``serve`` on a fresh dataset, narrating each step.
@@ -52,6 +54,7 @@ from chargeback_prediction.monitoring.monitor import MonitorConfig
 from chargeback_prediction.reason_codes import all_reason_codes
 from chargeback_prediction.representment import DEFAULT_RESPONSE_DAYS
 from chargeback_prediction.synthetic import GeneratorConfig, generate, read_dataset, write_dataset
+from chargeback_prediction.winrate.decision import RepresentmentEconomics
 
 if TYPE_CHECKING:
     from chargeback_prediction.registry import ModelRegistry
@@ -493,6 +496,40 @@ def _build_parser() -> argparse.ArgumentParser:
         default="never",
         help="exit with status 1 if any forecast month reaches this level (for scheduled jobs)",
     )
+
+    wr = sub.add_parser(
+        "winrate",
+        help="Predict representment win rates and decide which disputes to fight.",
+        description="Simulate issuer rulings for the dataset's disputes, fit a win-rate model on "
+        "the packets the merchant fought, and price fight-or-accept by expected recovery net of "
+        "fees against simpler rules (see docs/winrate.md). Needs a few hundred disputes: "
+        "`cbp generate --customers 20000 --days 1095`.",
+    )
+    wr.add_argument(
+        "--data", type=Path, default=Path("data/synthetic"), help="directory of dataset CSVs"
+    )
+    wr.add_argument("--out", type=Path, default=Path("artifacts/winrate"), help="artifact dir")
+    wr.add_argument("--model", choices=[k.value for k in ModelKind], default=ModelKind.LOGREG)
+    wr.add_argument(
+        "--test-fraction", type=float, default=0.3, help="latest share of disputes held out"
+    )
+    wr_defaults = RepresentmentEconomics()
+    wr.add_argument(
+        "--packet-cost",
+        type=float,
+        default=wr_defaults.packet_ops_cost_usd,
+        metavar="USD",
+        help="analyst cost of one representment (illustrative default)",
+    )
+    wr.add_argument(
+        "--representment-fee",
+        type=float,
+        default=wr_defaults.representment_fee_usd,
+        metavar="USD",
+        help="per-representment fee charged by the acquirer (illustrative default)",
+    )
+    wr.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
+    wr.add_argument("--seed", type=int, default=0)
 
     bm = sub.add_parser(
         "benchmark",
@@ -1354,6 +1391,42 @@ def _cmd_early_warning(args: argparse.Namespace, parser: argparse.ArgumentParser
     return 1 if threshold is not None and result.status >= threshold else 0
 
 
+def _cmd_winrate(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from chargeback_prediction.winrate import OutcomeConfig, WinRateConfig, run_winrate
+    from chargeback_prediction.winrate.report import caveats, headline, write_artifacts
+
+    try:
+        config = WinRateConfig(
+            model=ModelKind(args.model),
+            test_fraction=args.test_fraction,
+            economics=RepresentmentEconomics(
+                packet_ops_cost_usd=args.packet_cost, representment_fee_usd=args.representment_fee
+            ),
+            outcomes=OutcomeConfig(seed=args.seed),
+            n_resamples=args.resamples,
+            seed=args.seed,
+        )
+        report = run_winrate(read_dataset(args.data), config)
+    except FileNotFoundError as exc:
+        parser.error(f"{exc.filename or exc} not found; run `cbp generate`")
+    except ValueError as exc:
+        parser.error(str(exc))
+    paths = write_artifacts(report, args.out)
+
+    print(
+        f"{report.n_disputes:,} disputes; trained on {report.train_rows:,} decided fights, "
+        f"tested on {report.test_rows:,} filed from {report.split.cutoff:%Y-%m-%d}\n"
+    )
+    print(f"{'policy':<48}{'fights':>8}{'USD / 1k disputes':>32}")
+    for row in report.policies:
+        print(f"{row.policy.label:<48}{row.fight_share:>8.0%}{row.value_per_1k.format('.0f'):>32}")
+    print(f"\n{headline(report)}")
+    for note in caveats(report):
+        print(f"caveat: {note}")
+    print(f"wrote {paths['report']}, {paths['metrics'].name}, {paths['figure'].name}")
+    return 0
+
+
 def _cmd_benchmark(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from chargeback_prediction.benchmark import load_transactions, run_benchmark, write_artifacts
 
@@ -1463,6 +1536,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_intervene(args, parser)
     if args.command == "early-warning":
         return _cmd_early_warning(args, parser)
+    if args.command == "winrate":
+        return _cmd_winrate(args, parser)
     if args.command == "demo":
         return _cmd_demo(args, parser)
     raise AssertionError(f"unhandled command {args.command!r}")  # pragma: no cover
