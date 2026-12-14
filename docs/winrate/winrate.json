@@ -1,0 +1,156 @@
+{
+  "model": "logreg",
+  "disputes": 2649,
+  "train_rows": 1209,
+  "test_rows": 795,
+  "cutoff": "2027-03-21T06:50:03+00:00",
+  "test_win_rate": 0.4830188679245283,
+  "fight_cost_usd": 22.0,
+  "scores": [
+    {
+      "name": "Win-rate model",
+      "log_loss": 0.5776311728514073,
+      "brier": 0.1971486024030925,
+      "auc": 0.7608000050689376,
+      "calibration_error": 0.037572877978415506,
+      "mean_gap_to_true": 0.1317086165407929
+    },
+    {
+      "name": "Reason-code win rate",
+      "log_loss": 0.6833646827772167,
+      "brier": 0.24494613286476594,
+      "auc": 0.5798611111111112,
+      "calibration_error": 0.06265098753806074,
+      "mean_gap_to_true": 0.21434519762776685
+    },
+    {
+      "name": "Overall win rate",
+      "log_loss": 0.697345403761014,
+      "brier": 0.2520955834606196,
+      "auc": 0.5,
+      "calibration_error": 0.04882563166190668,
+      "mean_gap_to_true": 0.24652029941392525
+    }
+  ],
+  "policies": [
+    {
+      "policy": "accept_all",
+      "fight_share": 0.0,
+      "wins": 0,
+      "usd_per_1k": {
+        "estimate": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "minus_model_per_1k": {
+        "estimate": -11922.150943396227,
+        "low": -14898.703773584904,
+        "high": -9230.577672955975
+      }
+    },
+    {
+      "policy": "fight_all",
+      "fight_share": 1.0,
+      "wins": 384,
+      "usd_per_1k": {
+        "estimate": 3392.1886792452838,
+        "low": 309.6537735849066,
+        "high": 6575.59496855346
+      },
+      "minus_model_per_1k": {
+        "estimate": -8529.962264150943,
+        "low": -9619.786477987422,
+        "high": -7385.49496855346
+      }
+    },
+    {
+      "policy": "fight_unless_adverse",
+      "fight_share": 0.9509433962264151,
+      "wins": 383,
+      "usd_per_1k": {
+        "estimate": 4452.578616352202,
+        "low": 1437.2283018867927,
+        "high": 7617.612578616353
+      },
+      "minus_model_per_1k": {
+        "estimate": -7469.572327044024,
+        "low": -8561.956918238995,
+        "high": -6292.851257861637
+      }
+    },
+    {
+      "policy": "reason_code_rate",
+      "fight_share": 0.3836477987421384,
+      "wins": 136,
+      "usd_per_1k": {
+        "estimate": 10909.849056603776,
+        "low": 8002.62924528302,
+        "high": 13871.826100628932
+      },
+      "minus_model_per_1k": {
+        "estimate": -1012.3018867924527,
+        "low": -1871.2138364779871,
+        "high": -93.4713836477989
+      }
+    },
+    {
+      "policy": "model",
+      "fight_share": 0.25534591194968553,
+      "wins": 121,
+      "usd_per_1k": {
+        "estimate": 11922.150943396227,
+        "low": 9230.577672955975,
+        "high": 14898.703773584904
+      },
+      "minus_model_per_1k": null
+    },
+    {
+      "policy": "hindsight",
+      "fight_share": 0.23647798742138365,
+      "wins": 188,
+      "usd_per_1k": {
+        "estimate": 16533.522012578615,
+        "low": 13762.223270440252,
+        "high": 19292.63742138365
+      },
+      "minus_model_per_1k": {
+        "estimate": 4611.37106918239,
+        "low": 3754.403773584905,
+        "high": 5488.343396226414
+      }
+    }
+  ],
+  "segments": [
+    {
+      "reason_code": "mastercard:4837",
+      "disputes": 146,
+      "predicted": 0.561911059899107,
+      "actual": 0.6438356164383562
+    },
+    {
+      "reason_code": "mastercard:4853",
+      "disputes": 179,
+      "predicted": 0.5061196296913981,
+      "actual": 0.4860335195530726
+    },
+    {
+      "reason_code": "visa:10.4",
+      "disputes": 198,
+      "predicted": 0.29520364354674306,
+      "actual": 0.3333333333333333
+    },
+    {
+      "reason_code": "visa:13.1",
+      "disputes": 159,
+      "predicted": 0.3762754124623221,
+      "actual": 0.44025157232704404
+    },
+    {
+      "reason_code": "visa:13.2",
+      "disputes": 113,
+      "predicted": 0.5913518898931001,
+      "actual": 0.5929203539823009
+    }
+  ],
+  "headline": "Choosing fights by expected recovery nets USD 11,922 [9,231, 14,899] per 1,000 disputes against accepting everything; fighting every dispute nets USD 3,392 [310, 6,576]. The model beats the reason-code win rate (difference USD -1,012 [-1,871, -93] per 1,000, paired)."
+}

@@ -102,7 +102,9 @@ promotion gate priced in dollars, rollback and shadow scoring; see
 renewal, evaluated on synthetic counterfactual outcomes; see
 [docs/intervention.md](docs/intervention.md)) and `cbp early-warning` (forecast the monthly Visa
 and Mastercard dispute ratios before the disputes arrive; see
-[docs/early-warning.md](docs/early-warning.md)). Every command takes `--help`.
+[docs/early-warning.md](docs/early-warning.md)) and `cbp winrate` (predict the chance of winning
+each representment and fight only the disputes worth fighting; see
+[docs/winrate.md](docs/winrate.md)). Every command takes `--help`.
 
 ## Architecture
 
@@ -156,6 +158,7 @@ invariants the tests enforce, is in [docs/architecture.md](docs/architecture.md)
 | [docs/backtest.md](docs/backtest.md), [report](docs/backtest/report.md) | walk-forward backtest: how the model ages and how often to retrain, priced in dollars |
 | [docs/intervention.md](docs/intervention.md), [report](docs/intervention/report.md) | pre-billing intervention policy: four actions per renewal, counterfactual evaluation, what reminders are worth and how fragile that is |
 | [docs/early-warning.md](docs/early-warning.md), [report](docs/early-warning/report.md) | monthly dispute-ratio forecast against Visa VAMP and Mastercard ECM/HECM, with a month-by-month backtest |
+| [docs/winrate.md](docs/winrate.md), [report](docs/winrate/report.md) | representment win-rate model: fight-or-accept by expected recovery net of fees, priced against simpler rules, with the selection-bias argument |
 | [docs/registry.md](docs/registry.md) | model registry: verified versions, promotion gate on paired-bootstrap savings, shadow scoring, rollback |
 | [docs/benchmark.md](docs/benchmark.md), [report](docs/benchmark/report.md) | the baselines on a public dataset of real (truncated) card transactions: what transfers from the synthetic data and what doesn't |
 | [CHANGELOG.md](CHANGELOG.md) | what shipped in each release |
@@ -509,6 +512,7 @@ src/chargeback_prediction/   package (src layout, typed: py.typed)
   backtest/                  walk-forward retraining backtest, cadence pricing, report
   intervention/              pre-billing actions, expected-cost planner, counterfactual simulator, report
   early_warning/             network programme rules, delay distribution, dispute-ratio forecast and backtest
+  winrate/                   synthetic representment outcomes, win-rate features and model, fight/accept rule, policy evaluation
   benchmark/                 Kaggle dataset loader, point-in-time card features, benchmark report
   demo/                      `cbp demo` tour and its asciinema / animated-SVG recorder
   cli.py                     `cbp` command-line entry point
@@ -529,6 +533,7 @@ docs/monitoring.md           drift and calibration monitoring (report in docs/mo
 docs/backtest.md             walk-forward backtest and retraining cadence (report in docs/backtest/)
 docs/intervention.md         pre-billing intervention policy (report in docs/intervention/)
 docs/early-warning.md        dispute-ratio early warning (report in docs/early-warning/)
+docs/winrate.md              representment win-rate model and fight/accept rule (report in docs/winrate/)
 docs/benchmark.md            public-dataset benchmark (aggregate report in docs/benchmark/)
 docs/registry.md             model registry, champion/challenger promotion gate, shadow scoring
 examples/                    sample request bodies for the scoring and event endpoints (synthetic)

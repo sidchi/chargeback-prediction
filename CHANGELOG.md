@@ -9,6 +9,14 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **`cbp winrate`**: predicts the chance of winning a representment from the evidence in the
+  response packet and fights only the disputes where expected recovery beats the cost of
+  fighting (the break-even depends on the amount). Rulings are synthetic, drawn in a separate
+  seeded pass so existing datasets are unchanged, from a hidden model that includes things the
+  win-rate model cannot see. The model is fitted on fights decided before a time-split cutoff;
+  the report checks the selection assumption (missing at random given the packet), scores
+  probabilities against every dispute's potential outcome, and prices six policies in dollars
+  with paired bootstrap intervals. See `docs/winrate.md`.
 - **`cbp early-warning`**: forecasts the monthly dispute count and ratio for Visa VAMP and
   Mastercard ECM/HECM from the scores of charges still inside their dispute window, the
   charge-to-dispute delay distribution and the expected volume still to come. Intervals include
