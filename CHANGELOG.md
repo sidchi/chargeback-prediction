@@ -9,6 +9,11 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **Segment robustness**: `cbp evaluate --data` reports PR-AUC, lift, calibration and the
+  expected-cost saving by network, BIN country, plan and account tenure, with bootstrap
+  intervals and Holm-corrected exact calibration tests, and adds a worst-segments section to
+  the model card. `cbp monitor --data` adds per-segment calibration checks that count towards
+  `--fail-on`. See `docs/segments.md`.
 - **`cbp winrate`**: predicts the chance of winning a representment from the evidence in the
   response packet and fights only the disputes where expected recovery beats the cost of
   fighting (the break-even depends on the amount). Rulings are synthetic, drawn in a separate

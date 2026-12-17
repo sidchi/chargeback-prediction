@@ -155,6 +155,7 @@ invariants the tests enforce, is in [docs/architecture.md](docs/architecture.md)
 | [docs/service.md](docs/service.md) | HTTP API, configuration, design notes |
 | [docs/online-features.md](docs/online-features.md) | online feature store, batch/online parity check, raw-authorization scoring and event ingestion |
 | [docs/monitoring.md](docs/monitoring.md), [report](docs/monitoring/report.md) | drift (PSI) and label-delayed calibration monitoring; what it finds on the default data |
+| [docs/segments.md](docs/segments.md), [report](docs/evaluation/segments.md) | robustness by network, BIN country, plan and tenure; miscalibration that cancels in aggregate |
 | [docs/backtest.md](docs/backtest.md), [report](docs/backtest/report.md) | walk-forward backtest: how the model ages and how often to retrain, priced in dollars |
 | [docs/intervention.md](docs/intervention.md), [report](docs/intervention/report.md) | pre-billing intervention policy: four actions per renewal, counterfactual evaluation, what reminders are worth and how fragile that is |
 | [docs/early-warning.md](docs/early-warning.md), [report](docs/early-warning/report.md) | monthly dispute-ratio forecast against Visa VAMP and Mastercard ECM/HECM, with a month-by-month backtest |
@@ -509,6 +510,7 @@ src/chargeback_prediction/   package (src layout, typed: py.typed)
   service/                   FastAPI app, request/response schemas, framework-free Scorer, shadow runner
   registry/                  versioned model store, feature-spec fingerprint, promotion gate, shadow log
   monitoring/                PSI drift, label-delayed calibration test, monitoring report
+  segments/                  per-segment PR-AUC, exact calibration tests, cost
   backtest/                  walk-forward retraining backtest, cadence pricing, report
   intervention/              pre-billing actions, expected-cost planner, counterfactual simulator, report
   early_warning/             network programme rules, delay distribution, dispute-ratio forecast and backtest

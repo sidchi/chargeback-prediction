@@ -1,0 +1,417 @@
+{
+  "model": "logreg",
+  "rows": 7013,
+  "disputes": 167,
+  "alpha": 0.05,
+  "segments": [
+    {
+      "dimension": "network",
+      "value": "mastercard",
+      "rows": 2745,
+      "disputes": 70,
+      "expected": 82.9802907699005,
+      "p_value": 0.08566297503627084,
+      "adjusted_p": 0.9422927253989792,
+      "pr_auc": {
+        "estimate": 0.35013378150768193,
+        "low": 0.2489935506905647,
+        "high": 0.5017429066511649,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 13.730246146265527,
+        "low": 9.764104237794287,
+        "high": 19.675489696534967,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": 594.6832422586517,
+        "low": 196.3538843351548,
+        "high": 1021.5566302367945,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "network",
+      "value": "visa",
+      "rows": 4268,
+      "disputes": 97,
+      "expected": 111.06984044261381,
+      "p_value": 0.12067299682127527,
+      "adjusted_p": 1.0,
+      "pr_auc": {
+        "estimate": 0.3559589249123107,
+        "low": 0.2572417569385556,
+        "high": 0.4662357694298254,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 15.66219269614167,
+        "low": 11.318637305296447,
+        "high": 20.514373854912318,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": 622.1826382380502,
+        "low": 286.42571169165905,
+        "high": 965.5205336223053,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "bin_country",
+      "value": "AU",
+      "rows": 275,
+      "disputes": 10,
+      "expected": 10.276230250452691,
+      "p_value": 1.0,
+      "adjusted_p": 1.0,
+      "pr_auc": null,
+      "lift": null,
+      "savings_per_1k": {
+        "estimate": 1630.7490909090911,
+        "low": 350.9848636363641,
+        "high": 2841.864136363637,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "bin_country",
+      "value": "BR",
+      "rows": 311,
+      "disputes": 6,
+      "expected": 6.703684328639133,
+      "p_value": 0.9816235319080209,
+      "adjusted_p": 1.0,
+      "pr_auc": null,
+      "lift": null,
+      "savings_per_1k": {
+        "estimate": -129.1704180064312,
+        "low": -387.5112540192929,
+        "high": 0.0,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "bin_country",
+      "value": "CA",
+      "rows": 533,
+      "disputes": 13,
+      "expected": 14.833455457600323,
+      "p_value": 0.7036179349045171,
+      "adjusted_p": 1.0,
+      "pr_auc": null,
+      "lift": null,
+      "savings_per_1k": {
+        "estimate": 1216.2551594746712,
+        "low": 401.1212945591001,
+        "high": 2128.454549718575,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "bin_country",
+      "value": "DE",
+      "rows": 561,
+      "disputes": 12,
+      "expected": 18.259598554279602,
+      "p_value": 0.07352539349811182,
+      "adjusted_p": 0.8823047219773419,
+      "pr_auc": null,
+      "lift": null,
+      "savings_per_1k": {
+        "estimate": 715.2887700534761,
+        "low": -43.31782531194356,
+        "high": 1470.0947192513363,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "bin_country",
+      "value": "FR",
+      "rows": 419,
+      "disputes": 12,
+      "expected": 9.836344924394362,
+      "p_value": 0.525965250618045,
+      "adjusted_p": 1.0,
+      "pr_auc": null,
+      "lift": null,
+      "savings_per_1k": {
+        "estimate": 500.68019093078783,
+        "low": 0.0,
+        "high": 1376.9988066825779,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "bin_country",
+      "value": "GB",
+      "rows": 673,
+      "disputes": 17,
+      "expected": 19.520592910732233,
+      "p_value": 0.5915332991833135,
+      "adjusted_p": 1.0,
+      "pr_auc": {
+        "estimate": 0.31830038289041324,
+        "low": 0.12153114281108314,
+        "high": 0.5804055281360079,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 12.600950452073418,
+        "low": 4.811203477168173,
+        "high": 22.9772306138549,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": 843.468053491828,
+        "low": -368.9980312035669,
+        "high": 2062.5217310549774,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "bin_country",
+      "value": "IN",
+      "rows": 444,
+      "disputes": 17,
+      "expected": 15.031908575003754,
+      "p_value": 0.59219417812832,
+      "adjusted_p": 1.0,
+      "pr_auc": {
+        "estimate": 0.5686633063718551,
+        "low": 0.32993590838294196,
+        "high": 0.785830249608419,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 14.852147531123746,
+        "low": 8.617149607178014,
+        "high": 20.524037107419886,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": 1515.0664414414414,
+        "low": 269.66390765765817,
+        "high": 2708.9898367117116,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "bin_country",
+      "value": "US",
+      "rows": 3797,
+      "disputes": 80,
+      "expected": 99.5883162114122,
+      "p_value": 0.019887511479411986,
+      "adjusted_p": 0.25853764923235584,
+      "pr_auc": {
+        "estimate": 0.3399191355727431,
+        "low": 0.23395639539795032,
+        "high": 0.4706087950058915,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 16.13341197212132,
+        "low": 11.104155416575217,
+        "high": 22.336269932967124,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": 363.42573084013725,
+        "low": 17.750079009744134,
+        "high": 693.2005662365023,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "plan",
+      "value": "annual",
+      "rows": 466,
+      "disputes": 58,
+      "expected": 26.054928884625127,
+      "p_value": 8.375189889662116e-31,
+      "adjusted_p": 1.4237822812425596e-29,
+      "pr_auc": {
+        "estimate": 0.4553851642074539,
+        "low": 0.339837563724393,
+        "high": 0.5960290061342466,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 3.65878425035644,
+        "low": 2.7304190464752955,
+        "high": 4.788784773423429,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": 5582.565450643779,
+        "low": 2660.7384388412056,
+        "high": 8416.263063304725,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "plan",
+      "value": "monthly",
+      "rows": 5756,
+      "disputes": 47,
+      "expected": 86.44310840346722,
+      "p_value": 1.3381671488102645e-06,
+      "adjusted_p": 2.1410674380964232e-05,
+      "pr_auc": {
+        "estimate": 0.09232556113195356,
+        "low": 0.03011749382320508,
+        "high": 0.20906478802172476,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 11.306934678202651,
+        "low": 3.688431796731243,
+        "high": 25.6037642521925,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": 26.553943710910175,
+        "low": -16.43064411049341,
+        "high": 74.63797993398165,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "plan",
+      "value": "one_off",
+      "rows": 791,
+      "disputes": 62,
+      "expected": 81.55209392442194,
+      "p_value": 0.0056709904133606425,
+      "adjusted_p": 0.08506485620040964,
+      "pr_auc": {
+        "estimate": 0.533710141605897,
+        "low": 0.42233201434025647,
+        "high": 0.6614389958678387,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 6.8091084195203955,
+        "low": 5.388139086179724,
+        "high": 8.43868138276549,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": 1938.762326169407,
+        "low": 502.3587547408352,
+        "high": 3367.7114570164335,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "tenure",
+      "value": "< 30 days",
+      "rows": 242,
+      "disputes": 30,
+      "expected": 34.30066793287854,
+      "p_value": 0.2897530368763293,
+      "adjusted_p": 1.0,
+      "pr_auc": {
+        "estimate": 0.686580079061481,
+        "low": 0.5517715679538128,
+        "high": 0.8793849765872831,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 5.5384126377626135,
+        "low": 4.450957314827423,
+        "high": 7.093705477804083,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": 6965.716942148757,
+        "low": 3592.7836260330537,
+        "high": 10287.49901859504,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "tenure",
+      "value": "30-179 days",
+      "rows": 1198,
+      "disputes": 20,
+      "expected": 31.697318944214363,
+      "p_value": 0.013992352621511765,
+      "adjusted_p": 0.1958929367011647,
+      "pr_auc": {
+        "estimate": 0.28947829647277096,
+        "low": 0.121577811409315,
+        "high": 0.5515252431141165,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 17.339749958718983,
+        "low": 7.282510903417969,
+        "high": 33.03636206253558,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": 164.26085141903184,
+        "low": -98.1494469949914,
+        "high": 401.14573247078465,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "tenure",
+      "value": "180-364 days",
+      "rows": 1136,
+      "disputes": 20,
+      "expected": 27.030653955975218,
+      "p_value": 0.17296941685061212,
+      "adjusted_p": 1.0,
+      "pr_auc": {
+        "estimate": 0.1788558859021071,
+        "low": 0.06688209593649391,
+        "high": 0.37024761648659116,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 10.159014319239683,
+        "low": 3.798903049192854,
+        "high": 21.030064616438377,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": -99.37720070422529,
+        "low": -394.27464788732414,
+        "high": 130.78731294014077,
+        "level": 0.95
+      }
+    },
+    {
+      "dimension": "tenure",
+      "value": "365+ days",
+      "rows": 4437,
+      "disputes": 97,
+      "expected": 101.02149037944619,
+      "p_value": 0.6899060662089157,
+      "adjusted_p": 1.0,
+      "pr_auc": {
+        "estimate": 0.2642402658678763,
+        "low": 0.1753652638250035,
+        "high": 0.36957983679162687,
+        "level": 0.95
+      },
+      "lift": {
+        "estimate": 12.086949068616157,
+        "low": 8.021604903005572,
+        "high": 16.905419957159264,
+        "level": 0.95
+      },
+      "savings_per_1k": {
+        "estimate": 567.5649087221097,
+        "low": 233.24449515438326,
+        "high": 884.760668807753,
+        "level": 0.95
+      }
+    }
+  ]
+}

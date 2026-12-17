@@ -63,3 +63,13 @@ Full tables, the cost assumptions and the sensitivity analysis are in [the cost 
 ## Maintenance
 
 Retrain on a rolling window once new labels mature; re-run `cbp evaluate` to refresh this card and check calibration before changing any blocking threshold.
+
+## Worst segments
+
+Test-window performance sliced by network, bin country, plan, account tenure. These are the minima of many noisy estimates, so "worst" is biased towards bad luck; only the calibration finding is corrected for multiple testing.
+
+- **Calibration:** 2 of 17 segments reject calibration at a 5% family-wise error rate (exact tests, Holm-corrected): plan `annual` (58 disputes against 26.1 expected, adjusted p < 0.001); plan `monthly` (47 disputes against 86.4 expected, adjusted p < 0.001).
+- **Weakest ranking:** plan `annual`, lift 3.7 [2.7, 4.8]× over its 12.4% base rate on 58 disputes; its interval stays above 1, so the ranking is still better than random.
+- **Lowest saving:** bin country `BR`, −$129 [−$388, $0] per 1k charges; this window cannot tell whether the rule pays for itself here.
+
+Every segment, with intervals, is in [the segment report](segments.md).
