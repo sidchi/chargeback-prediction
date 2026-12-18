@@ -58,6 +58,7 @@ from chargeback_prediction.winrate.decision import RepresentmentEconomics
 
 if TYPE_CHECKING:
     from chargeback_prediction.registry import ModelRegistry
+    from chargeback_prediction.segments import SegmentLabels
 
 API_KEY_ENV = "CBP_LLM_API_KEY"
 """Environment variable holding the API key for ``--provider openai-compatible``."""
@@ -198,6 +199,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     evl.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES, help="bootstrap resamples")
     evl.add_argument("--seed", type=int, default=train_defaults.seed)
+    evl.add_argument(
+        "--data",
+        type=Path,
+        help="dataset directory the features were built from; adds per-segment results "
+        "(network, BIN country, plan, tenure) and a worst-segments section to the model card",
+    )
 
     exp = sub.add_parser(
         "explain",
@@ -386,6 +393,12 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=["never", "warn", "alert"],
         default="never",
         help="exit with status 1 if the overall status reaches this level (for scheduled jobs)",
+    )
+    mon.add_argument(
+        "--data",
+        type=Path,
+        help="dataset directory of the monitored charges; adds calibration checks by network, "
+        "BIN country, plan and tenure, which count towards --fail-on",
     )
 
     bt_defaults = BacktestConfig()
@@ -871,6 +884,9 @@ def _cmd_train(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
 def _cmd_evaluate(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from chargeback_prediction.evaluation import read_dispute_categories, run_evaluation
     from chargeback_prediction.evaluation.report import write_artifacts
+    from chargeback_prediction.segments import segments_for_evaluation
+    from chargeback_prediction.segments.report import render_model_card_section
+    from chargeback_prediction.segments.report import write_artifacts as write_segment_artifacts
 
     try:
         matrix = FeatureMatrix.read_csv(args.features)
@@ -899,12 +915,18 @@ def _cmd_evaluate(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
             models=tuple(ModelKind(m) for m in (args.models or [k.value for k in ModelKind])),
             seed=args.seed,
         )
+        labels = _read_segment_labels(args.data, parser)
         report = run_evaluation(
             matrix, categories=categories, train_config=train_config, config=config
         )
+        segments = segments_for_evaluation(report, labels) if labels is not None else None
     except ValueError as exc:
         parser.error(str(exc))
     paths = write_artifacts(report, args.out)
+    if segments is not None:
+        paths |= write_segment_artifacts(segments, args.out)
+        with paths["model_card"].open("a", encoding="utf-8") as fh:
+            fh.write("\n" + render_model_card_section(segments))
 
     base = report.approve_all
     print(
@@ -926,6 +948,19 @@ def _cmd_evaluate(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         f"{paths['metrics'].name}"
     )
     return 0
+
+
+def _read_segment_labels(
+    data_dir: Path | None, parser: argparse.ArgumentParser
+) -> SegmentLabels | None:
+    if data_dir is None:
+        return None
+    from chargeback_prediction.segments import SegmentLabels
+
+    try:
+        return SegmentLabels.read(data_dir)
+    except FileNotFoundError as exc:
+        parser.error(f"{exc.filename} not found; run `cbp generate` first")
 
 
 def _cmd_explain(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
@@ -1161,6 +1196,7 @@ def _cmd_monitor(args: argparse.Namespace, parser: argparse.ArgumentParser) -> i
     from chargeback_prediction.explain import load_model
     from chargeback_prediction.monitoring import Status, monitor
     from chargeback_prediction.monitoring.report import write_artifacts
+    from chargeback_prediction.segments import monitor as segment_monitor
 
     kind = ModelKind(args.model)
     try:
@@ -1183,9 +1219,26 @@ def _cmd_monitor(args: argparse.Namespace, parser: argparse.ArgumentParser) -> i
             z_alert=args.z_alert,
         )
         report = monitor(model, reference, current, config)
+        labels = _read_segment_labels(args.data, parser)
+        segments = (
+            segment_monitor.monitor_segments(
+                model, current if current is not None else reference, labels, report.monitored_from
+            )
+            if labels is not None
+            else None
+        )
     except ValueError as exc:
         parser.error(str(exc))
     paths = write_artifacts(report, kind, args.out)
+    status = report.status
+    if segments is not None:
+        status = max(status, segments.status)
+        with paths["report"].open("a", encoding="utf-8") as fh:
+            fh.write(segment_monitor.render_markdown(segments))
+        payload = json.loads(paths["metrics"].read_text(encoding="utf-8"))
+        payload["status"] = status.label
+        payload["segments"] = segment_monitor.to_json(segments)
+        paths["metrics"].write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
     print(
         f"{kind.label}: reference {report.reference_rows:,} training charges, mean score "
@@ -1204,10 +1257,12 @@ def _cmd_monitor(args: argparse.Namespace, parser: argparse.ArgumentParser) -> i
             f"{w.label_coverage:>8.0%}  {obs:>11}{z:>6}  {w.drift_status.label:<7} "
             f"{w.calibration_status.label}"
         )
-    print(f"\nstatus: {report.status.label}. {report.headline()}")
+    if segments is not None:
+        print("\n" + "\n".join(segment_monitor.summary_lines(segments)))
+    print(f"\nstatus: {status.label}. {report.headline()}")
     print(f"wrote {paths['report']} and {paths['metrics'].name}")
     threshold = {"never": None, "warn": Status.WARN, "alert": Status.ALERT}[args.fail_on]
-    return 1 if threshold is not None and report.status >= threshold else 0
+    return 1 if threshold is not None and status >= threshold else 0
 
 
 def _parse_cadence(value: str) -> int | None:

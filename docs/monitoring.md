@@ -105,6 +105,8 @@ is right.
 - **Labels mature late.** In the default run, the last four months have no matured labels.
   For those months the drift checks are the only evidence, which is why they alert on their own
   instead of waiting for labels.
-- **What production would add:** per-segment monitoring (network, BIN country, plan), alert
-  routing and de-duplication, and a champion/challenger shadow score so "retrain" has a
+- **Segments are a separate check.** Over- and under-prediction on different segments cancel in
+  the aggregate count. `cbp monitor --data data/synthetic` adds exact, Holm-corrected calibration
+  tests by network, BIN country, plan and tenure; see [segments.md](segments.md).
+- **What production would add:** alert routing and de-duplication, and a champion/challenger shadow score so "retrain" has a
   candidate ready.
