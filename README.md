@@ -153,6 +153,7 @@ invariants the tests enforce, is in [docs/architecture.md](docs/architecture.md)
 | [docs/reasoning.md](docs/reasoning.md) | LLM reasoning layer: guardrails, playbook backtest |
 | [docs/representment.md](docs/representment.md) | evidence assembler: requirements per reason code, readiness |
 | [docs/service.md](docs/service.md) | HTTP API, configuration, design notes |
+| [docs/performance.md](docs/performance.md), [report](docs/performance/report.md) | vectorised feature pipeline, the columnar bulk endpoint, and the p50/p99 latency budget CI enforces |
 | [docs/online-features.md](docs/online-features.md) | online feature store, batch/online parity check, raw-authorization scoring and event ingestion |
 | [docs/monitoring.md](docs/monitoring.md), [report](docs/monitoring/report.md) | drift (PSI) and label-delayed calibration monitoring; what it finds on the default data |
 | [docs/segments.md](docs/segments.md), [report](docs/evaluation/segments.md) | robustness by network, BIN country, plan and tenure; miscalibration that cancels in aggregate |
@@ -442,6 +443,7 @@ Full write-up with request/response examples: [docs/service.md](docs/service.md)
 | Endpoint | Does |
 |---|---|
 | `POST /v1/score` | dispute probability and relative risk for up to 1,000 transactions |
+| `POST /v1/score:batch` | the bulk twin: up to 50,000 transactions as a feature table, scored in one request ([docs/performance.md](docs/performance.md)) |
 | `POST /v1/explain` | one transaction: exact SHAP factors and summary; with `reason_code`, also the representment rationale and strategy |
 | `POST /v1/score/authorization` | one raw authorization: features computed from the online store, then scored ([online-features.md](docs/online-features.md)) |
 | `POST /v1/events` | sign-ups, subscription starts and cancels, attempt outcomes, card updates and disputes for the online store |
@@ -474,8 +476,9 @@ uv run mypy                  # strict type-check
 uv run pytest                # tests + coverage
 ```
 
-CI runs the same four steps on every push and pull request, then builds the Docker image and
-smoke-tests the running container against `examples/*.json`.
+CI runs the same four steps on every push and pull request, a latency and speed-up budget
+(`uv run cbp bench --budget perf/budget.toml`, see [docs/performance.md](docs/performance.md)),
+then builds the Docker image and smoke-tests the running container against `examples/*.json`.
 
 If a change moves the pipeline's output, `tests/test_demo.py` fails until the recording is
 regenerated:
@@ -501,7 +504,8 @@ git tag -a v1.0.0 -m "chargeback-prediction 1.0.0" && git push origin v1.0.0
 src/chargeback_prediction/   package (src layout, typed: py.typed)
   reason_codes.py            Visa / Mastercard dispute reason-code catalog
   synthetic/                 seeded generator: schema, config, personas, CSV reader/writer
-  features/                  feature catalog (spec.py), shared formulas (vector.py), batch pipeline, online store
+  features/                  feature catalog (spec.py), shared formulas (vector.py), reference and vectorised batch pipelines, online store
+  perf/                      latency benchmark (`cbp bench`), budget checker, report
   modeling/                  feature matrix, label-aware time split, metrics, baselines, report
   evaluation/                cost model, blocking policies, bootstrap intervals, model card
   explain/                   exact SHAP (linear + tree), top-factor summaries, explain report
@@ -537,6 +541,8 @@ docs/intervention.md         pre-billing intervention policy (report in docs/int
 docs/early-warning.md        dispute-ratio early warning (report in docs/early-warning/)
 docs/winrate.md              representment win-rate model and fight/accept rule (report in docs/winrate/)
 docs/benchmark.md            public-dataset benchmark (aggregate report in docs/benchmark/)
+docs/performance.md          vectorised features, bulk scoring endpoint, latency budget (report in docs/performance/)
+perf/budget.toml             latency and speed-up limits `cbp bench --budget` enforces in CI
 docs/registry.md             model registry, champion/challenger promotion gate, shadow scoring
 examples/                    sample request bodies for the scoring and event endpoints (synthetic)
 Dockerfile                   self-contained demo image (trains on synthetic data at build)
