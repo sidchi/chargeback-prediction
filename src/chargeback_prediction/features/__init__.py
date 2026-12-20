@@ -20,6 +20,11 @@ from chargeback_prediction.features.spec import (
     FeatureSpec,
     render_feature_table,
 )
+from chargeback_prediction.features.vectorized import (
+    FeatureFrame,
+    build_feature_frame,
+    build_features_vectorized,
+)
 
 __all__ = [
     "FEATURES",
@@ -27,11 +32,14 @@ __all__ = [
     "FEATURE_SPEC_VERSION",
     "HISTORY_CAP_DAYS",
     "LABEL_COLUMNS",
+    "FeatureFrame",
     "FeatureGroup",
     "FeatureKind",
     "FeatureRow",
     "FeatureSpec",
     "FeatureTable",
+    "build_feature_frame",
     "build_features",
+    "build_features_vectorized",
     "render_feature_table",
 ]

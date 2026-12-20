@@ -1,9 +1,11 @@
 """Point-in-time feature pipeline: raw events in, one feature row per approved charge out.
 
 The pipeline indexes each customer's and subscription's events into sorted timelines with
-prefix sums, so every windowed count or sum is two binary searches. Building features for the
-default synthetic dataset (~40k attempts) takes well under a second in pure Python, and the
-same code path would work on a production export because it only reads the raw tables.
+prefix sums, so every windowed count or sum is two binary searches. This is the **reference
+implementation**: one readable function call per charge (about 1.3 s for the default ~40k
+attempts). :func:`~chargeback_prediction.features.build_feature_frame` computes the same matrix
+with numpy, about 5-7x faster, and is tested against this module; ``cbp features`` uses it by
+default. Either would work on a production export because they only read the raw tables.
 
 Look-ahead is prevented structurally: every query asks for events in ``[t - window, t)``, so
 events at or after the charge's own timestamp are never visible to it.

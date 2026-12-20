@@ -11,6 +11,7 @@ import numpy as np
 import numpy.typing as npt
 
 from chargeback_prediction.features import FEATURE_NAMES, FeatureTable
+from chargeback_prediction.features.vectorized import FeatureFrame
 
 FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
@@ -74,6 +75,22 @@ class FeatureMatrix:
             created_at=tuple(r.created_at for r in rows),
             transaction_ids=tuple(r.transaction_id for r in rows),
             feature_names=tuple(table.columns),
+        )
+
+    @classmethod
+    def from_frame(cls, frame: FeatureFrame) -> FeatureMatrix:
+        """Like :meth:`from_table` for a vectorised frame: no per-row objects are built."""
+        order = np.argsort(
+            np.fromiter((t.timestamp() for t in frame.created_at), np.float64, len(frame)),
+            kind="stable",
+        )
+        return cls(
+            X=frame.X[order],
+            y=frame.disputed[order],
+            mature=frame.label_mature[order],
+            created_at=tuple(frame.created_at[i] for i in order),
+            transaction_ids=tuple(frame.transaction_ids[i] for i in order),
+            feature_names=tuple(frame.columns),
         )
 
     @classmethod
