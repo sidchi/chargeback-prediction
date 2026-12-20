@@ -22,6 +22,7 @@ Subcommands, in pipeline order:
 ``cbp winrate``   win-rate model for representment: fight or accept each dispute by expected
                   recovery net of fees, priced against simpler rules
 ``cbp benchmark`` the baseline models on the public Kaggle chargeback dataset (you download it)
+``cbp bench``     scoring latency (p50/p99) and feature-building speed against a budget
 
 ``cbp demo`` runs all of the above except ``serve`` on a fresh dataset, narrating each step.
 """
@@ -48,9 +49,14 @@ from chargeback_prediction.evaluation.costs import CostModel
 from chargeback_prediction.evaluation.run import EvaluationConfig
 from chargeback_prediction.explain.factors import DEFAULT_TOP_K
 from chargeback_prediction.explain.run import DEFAULT_BACKGROUND_SIZE
-from chargeback_prediction.features import build_features, render_feature_table
+from chargeback_prediction.features import (
+    build_feature_frame,
+    build_features,
+    render_feature_table,
+)
 from chargeback_prediction.modeling import FeatureMatrix, ModelKind, TrainConfig, train_baselines
 from chargeback_prediction.monitoring.monitor import MonitorConfig
+from chargeback_prediction.perf.benchmark import PerfConfig
 from chargeback_prediction.reason_codes import all_reason_codes
 from chargeback_prediction.representment import DEFAULT_RESPONSE_DAYS
 from chargeback_prediction.synthetic import GeneratorConfig, generate, read_dataset, write_dataset
@@ -101,6 +107,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     feat.add_argument(
         "--out", type=Path, default=Path("data/features.csv"), help="feature table CSV to write"
+    )
+    feat.add_argument(
+        "--engine",
+        choices=["vectorized", "reference"],
+        default="vectorized",
+        help="vectorised numpy pipeline (default) or the one-row-at-a-time reference "
+        "implementation it is tested against; both write the same table",
     )
     feat.add_argument(
         "--doc",
@@ -568,6 +581,35 @@ def _build_parser() -> argparse.ArgumentParser:
     bm.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
     bm.add_argument("--seed", type=int, default=0)
 
+    pf = sub.add_parser(
+        "bench",
+        help="Scoring latency (p50/p99) and batch feature speed, checked against a budget.",
+        description="Generate synthetic data, train a model in-process and time the batch "
+        "feature pipeline (vectorised vs. reference), the scorer, and the /v1/score and "
+        "/v1/score:batch endpoints (in-process, no network). With --budget, exit 1 if any limit "
+        "is missed (see perf/budget.toml and docs/performance.md).",
+    )
+    pf_defaults = PerfConfig()
+    pf.add_argument("--customers", type=int, default=pf_defaults.customers)
+    pf.add_argument("--seed", type=int, default=pf_defaults.seed)
+    pf.add_argument(
+        "--batch-sizes",
+        type=int,
+        nargs="+",
+        default=list(pf_defaults.batch_sizes),
+        help="rows per call (/v1/score caps at 1,000, /v1/score:batch at 50,000)",
+    )
+    pf.add_argument("--repeats", type=int, default=pf_defaults.repeats, help="timed calls per case")
+    pf.add_argument("--warmup", type=int, default=pf_defaults.warmup)
+    pf.add_argument(
+        "--model", choices=[k.value for k in ModelKind], default=pf_defaults.model.value
+    )
+    pf.add_argument("--no-http", action="store_true", help="time only features and the scorer")
+    pf.add_argument("--budget", type=Path, help="TOML budget; exit 1 if it is not met")
+    pf.add_argument(
+        "--out", type=Path, default=Path("artifacts/perf"), help="report.md/report.json directory"
+    )
+
     demo = sub.add_parser(
         "demo",
         help="Run the whole pipeline end to end on fresh synthetic data, narrating each step.",
@@ -823,7 +865,11 @@ def _cmd_features(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         parser.error(f"{exc.filename} not found; run `cbp generate` first")
     except ValueError as exc:
         parser.error(str(exc))
-    table = build_features(dataset)
+    table = (
+        build_feature_frame(dataset).to_table()
+        if args.engine == "vectorized"
+        else build_features(dataset)
+    )
     table.write_csv(args.out)
     mature = [row for row in table if row.label_mature]
     disputed = sum(row.disputed for row in mature)
@@ -1521,6 +1567,50 @@ def _cmd_benchmark(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
     return 0
 
 
+def _cmd_bench(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from chargeback_prediction.perf import BudgetError, load_budget, run_perf, write_artifacts
+
+    try:
+        budget = load_budget(args.budget) if args.budget else None
+        config = PerfConfig(
+            customers=args.customers,
+            seed=args.seed,
+            batch_sizes=tuple(args.batch_sizes),
+            repeats=args.repeats,
+            warmup=args.warmup,
+            model=ModelKind(args.model),
+            http=not args.no_http,
+        )
+    except FileNotFoundError:
+        parser.error(f"{args.budget} not found")
+    except (BudgetError, ValueError) as exc:
+        parser.error(str(exc))
+    report = run_perf(config, budget)
+    paths = write_artifacts(report, args.out)
+
+    f = report.features
+    print(
+        f"features  {f.rows:,} rows: reference {f.reference_ms:,.0f} ms, vectorised "
+        f"{f.vectorized_ms:,.0f} ms ({f.speedup:.1f}x, max diff {f.max_abs_diff:.1e})\n"
+    )
+    print(f"{'case':<20}{'rows':>8}{'p50 ms':>10}{'p99 ms':>10}{'rows/s':>12}")
+    for c in report.cases:
+        print(
+            f"{c.name:<20}{c.batch_size:>8,}{c.stats.p50_ms:>10.2f}{c.stats.p99_ms:>10.2f}"
+            f"{c.rows_per_second:>12,.0f}"
+        )
+    print(f"\nwrote {paths['report']}, {paths['json'].name}")
+    if budget is None:
+        return 0
+    if report.ok:
+        print("budget met")
+        return 0
+    print("BUDGET MISSED")
+    for violation in report.violations:
+        print(f"  {violation}")
+    return 1
+
+
 def _cmd_demo(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     import tempfile
 
@@ -1593,6 +1683,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_early_warning(args, parser)
     if args.command == "winrate":
         return _cmd_winrate(args, parser)
+    if args.command == "bench":
+        return _cmd_bench(args, parser)
     if args.command == "demo":
         return _cmd_demo(args, parser)
     raise AssertionError(f"unhandled command {args.command!r}")  # pragma: no cover

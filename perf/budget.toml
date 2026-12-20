@@ -1,0 +1,83 @@
+# Performance budget enforced by `cbp bench --budget perf/budget.toml` (CI runs it on every PR).
+#
+# Two kinds of limit, because shared CI runners are slow and noisy:
+#
+# * [[latency]] p99 limits are absolute and deliberately loose: roughly 5-10x what a 2-CPU
+#   sandbox measures. They exist to catch order-of-magnitude regressions (a per-row Python loop
+#   in the hot path, an accidental O(n^2)), not 20% drift.
+# * [[ratio]] and [features] limits compare two things measured in the same run, so machine
+#   speed cancels out and they can be much tighter.
+#
+# Tighten a limit in the same PR as the speed-up that justifies it. A limit that names a case
+# `cbp bench` does not measure fails the run, so renaming a case cannot silently drop a check.
+# See docs/performance.md.
+
+[features]
+# Vectorised vs. reference feature pipeline (measured ~6x).
+min_speedup = 3.0
+
+# --- scorer alone: the floor under every endpoint
+[[latency]]
+case = "core.score"
+batch_size = 1
+p99_ms = 25
+
+[[latency]]
+case = "core.score"
+batch_size = 1000
+p99_ms = 50
+
+[[latency]]
+case = "core.score"
+batch_size = 10000
+p99_ms = 150
+
+# --- /v1/score (row-wise JSON, at most 1,000 transactions)
+[[latency]]
+case = "http.score"
+batch_size = 1
+p99_ms = 100
+
+[[latency]]
+case = "http.score"
+batch_size = 100
+p99_ms = 250
+
+[[latency]]
+case = "http.score"
+batch_size = 1000
+p99_ms = 1000
+
+# --- /v1/score:batch (columnar JSON, up to 50,000 transactions)
+[[latency]]
+case = "http.score_batch"
+batch_size = 1
+p99_ms = 100
+
+[[latency]]
+case = "http.score_batch"
+batch_size = 100
+p99_ms = 200
+
+[[latency]]
+case = "http.score_batch"
+batch_size = 1000
+p99_ms = 400
+
+[[latency]]
+case = "http.score_batch"
+batch_size = 10000
+p99_ms = 1500
+
+# --- the point of the bulk endpoint: it must stay clearly cheaper per row than /v1/score
+[[ratio]]
+case = "http.score_batch"
+over = "http.score"
+batch_size = 1000
+max_p50_ratio = 0.75
+
+[[ratio]]
+case = "http.score_batch"
+over = "http.score"
+batch_size = 100
+max_p50_ratio = 1.2
