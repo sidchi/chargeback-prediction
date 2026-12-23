@@ -104,7 +104,9 @@ renewal, evaluated on synthetic counterfactual outcomes; see
 and Mastercard dispute ratios before the disputes arrive; see
 [docs/early-warning.md](docs/early-warning.md)) and `cbp winrate` (predict the chance of winning
 each representment and fight only the disputes worth fighting; see
-[docs/winrate.md](docs/winrate.md)). Every command takes `--help`.
+[docs/winrate.md](docs/winrate.md)) and `cbp conformal` (prediction sets with a proven dispute-recall
+level, what that recall costs in review volume, and a month-by-month check that the guarantee
+still holds; see [docs/conformal.md](docs/conformal.md)). Every command takes `--help`.
 
 ## Architecture
 
@@ -161,6 +163,7 @@ invariants the tests enforce, is in [docs/architecture.md](docs/architecture.md)
 | [docs/intervention.md](docs/intervention.md), [report](docs/intervention/report.md) | pre-billing intervention policy: four actions per renewal, counterfactual evaluation, what reminders are worth and how fragile that is |
 | [docs/early-warning.md](docs/early-warning.md), [report](docs/early-warning/report.md) | monthly dispute-ratio forecast against Visa VAMP and Mastercard ECM/HECM, with a month-by-month backtest |
 | [docs/winrate.md](docs/winrate.md), [report](docs/winrate/report.md) | representment win-rate model: fight-or-accept by expected recovery net of fees, priced against simpler rules, with the selection-bias argument |
+| [docs/conformal.md](docs/conformal.md), [report](docs/conformal/report.md) | conformal prediction sets: class-conditional recall guarantees, the review queue they imply and its price, a shuffled control, and coverage by month |
 | [docs/registry.md](docs/registry.md) | model registry: verified versions, promotion gate on paired-bootstrap savings, shadow scoring, rollback |
 | [docs/benchmark.md](docs/benchmark.md), [report](docs/benchmark/report.md) | the baselines on a public dataset of real (truncated) card transactions: what transfers from the synthetic data and what doesn't |
 | [CHANGELOG.md](CHANGELOG.md) | what shipped in each release |
@@ -518,6 +521,7 @@ src/chargeback_prediction/   package (src layout, typed: py.typed)
   backtest/                  walk-forward retraining backtest, cadence pricing, report
   intervention/              pre-billing actions, expected-cost planner, counterfactual simulator, report
   early_warning/             network programme rules, delay distribution, dispute-ratio forecast and backtest
+  conformal/                 Mondrian split-conformal sets, three-window time split, review-queue pricing, report
   winrate/                   synthetic representment outcomes, win-rate features and model, fight/accept rule, policy evaluation
   benchmark/                 Kaggle dataset loader, point-in-time card features, benchmark report
   demo/                      `cbp demo` tour and its asciinema / animated-SVG recorder
@@ -540,6 +544,7 @@ docs/backtest.md             walk-forward backtest and retraining cadence (repor
 docs/intervention.md         pre-billing intervention policy (report in docs/intervention/)
 docs/early-warning.md        dispute-ratio early warning (report in docs/early-warning/)
 docs/winrate.md              representment win-rate model and fight/accept rule (report in docs/winrate/)
+docs/conformal.md            conformal prediction sets and recall guarantees (report in docs/conformal/)
 docs/benchmark.md            public-dataset benchmark (aggregate report in docs/benchmark/)
 docs/performance.md          vectorised features, bulk scoring endpoint, latency budget (report in docs/performance/)
 perf/budget.toml             latency and speed-up limits `cbp bench --budget` enforces in CI
