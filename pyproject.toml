@@ -42,7 +42,7 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PT", "C4"]
 # Typographic characters used deliberately in docstrings and Markdown reports.
-allowed-confusables = ["–", "−", "×"]
+allowed-confusables = ["–", "−", "×", "α"]
 
 [tool.ruff.lint.pep8-naming]
 # Design matrices follow the scikit-learn convention of a capital X.

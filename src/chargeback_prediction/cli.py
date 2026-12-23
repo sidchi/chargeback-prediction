@@ -23,8 +23,11 @@ Subcommands, in pipeline order:
                   recovery net of fees, priced against simpler rules
 ``cbp benchmark`` the baseline models on the public Kaggle chargeback dataset (you download it)
 ``cbp bench``     scoring latency (p50/p99) and feature-building speed against a budget
+``cbp conformal`` conformal prediction sets: dispute-recall guarantees, their review-queue price,
+                  and a month-by-month check that the guarantee still holds
 
-``cbp demo`` runs all of the above except ``serve`` on a fresh dataset, narrating each step.
+``cbp demo`` runs the above except ``serve`` and ``conformal`` (which needs a longer history) on a
+fresh dataset, narrating each step.
 """
 
 from __future__ import annotations
@@ -44,6 +47,8 @@ from typing import TYPE_CHECKING
 from chargeback_prediction import __version__
 from chargeback_prediction.backtest import BacktestConfig
 from chargeback_prediction.benchmark.run import BenchmarkConfig
+from chargeback_prediction.conformal.run import ConformalConfig
+from chargeback_prediction.conformal.triage import ReviewDesk
 from chargeback_prediction.evaluation.bootstrap import DEFAULT_RESAMPLES
 from chargeback_prediction.evaluation.costs import CostModel
 from chargeback_prediction.evaluation.run import EvaluationConfig
@@ -580,6 +585,54 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     bm.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
     bm.add_argument("--seed", type=int, default=0)
+
+    cf = sub.add_parser(
+        "conformal",
+        help="Conformal prediction sets with dispute-recall guarantees.",
+        description="Train on the oldest window, calibrate class-conditional conformal sets on "
+        "the next, and measure coverage, review-queue size and cost on the newest, with a "
+        "shuffled control and a month-by-month check (see docs/conformal.md). Two label gaps "
+        "need a long history: `cbp generate --customers 20000 --days 1095`.",
+    )
+    cf_defaults = ConformalConfig()
+    cf.add_argument(
+        "--features", type=Path, default=Path("data/features.csv"), help="feature table CSV"
+    )
+    cf.add_argument(
+        "--out", type=Path, default=Path("artifacts/conformal"), help="artifact directory"
+    )
+    cf.add_argument("--model", choices=[k.value for k in ModelKind], default=cf_defaults.model)
+    cf.add_argument(
+        "--alpha-dispute",
+        type=float,
+        default=cf_defaults.alpha_dispute,
+        help="share of disputes allowed to fall outside their set (0.1 = 90%% recall)",
+    )
+    cf.add_argument("--alpha-clean", type=float, default=cf_defaults.alpha_clean)
+    cf.add_argument("--test-fraction", type=float, default=cf_defaults.test_fraction)
+    cf.add_argument("--calibration-fraction", type=float, default=cf_defaults.calibration_fraction)
+    cf.add_argument("--label-gap-days", type=int, default=cf_defaults.label_gap_days)
+    cf.add_argument(
+        "--review-cost",
+        type=float,
+        default=cf_defaults.desk.cost_usd,
+        metavar="USD",
+        help="analyst cost per reviewed charge (illustrative default)",
+    )
+    cf.add_argument(
+        "--review-accuracy",
+        type=float,
+        default=cf_defaults.desk.accuracy,
+        help="chance the analyst makes the right call (illustrative default)",
+    )
+    cf.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
+    cf.add_argument("--seed", type=int, default=0)
+    cf.add_argument(
+        "--fail-on-undercoverage",
+        action="store_true",
+        help="exit with status 1 if either class's coverage interval lies wholly below its "
+        "target (for scheduled jobs)",
+    )
 
     pf = sub.add_parser(
         "bench",
@@ -1528,6 +1581,68 @@ def _cmd_winrate(args: argparse.Namespace, parser: argparse.ArgumentParser) -> i
     return 0
 
 
+def _cmd_conformal(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from chargeback_prediction.conformal import run_conformal
+    from chargeback_prediction.conformal.report import (
+        caveats,
+        headline,
+        under_covered_months,
+        write_artifacts,
+    )
+
+    try:
+        matrix = FeatureMatrix.read_csv(args.features)
+    except FileNotFoundError:
+        parser.error(f"{args.features} not found; run `cbp features` first")
+    except ValueError as exc:
+        parser.error(str(exc))
+    try:
+        config = ConformalConfig(
+            model=ModelKind(args.model),
+            alpha_dispute=args.alpha_dispute,
+            alpha_clean=args.alpha_clean,
+            test_fraction=args.test_fraction,
+            calibration_fraction=args.calibration_fraction,
+            label_gap_days=args.label_gap_days,
+            desk=ReviewDesk(cost_usd=args.review_cost, accuracy=args.review_accuracy),
+            n_resamples=args.resamples,
+            seed=args.seed,
+        )
+        report = run_conformal(matrix, config)
+    except ValueError as exc:
+        parser.error(str(exc))
+    paths = write_artifacts(report, args.out)
+
+    sp = report.split
+    print(
+        f"{config.model.label}: trained on {len(sp.train):,} charges, calibrated on "
+        f"{len(sp.calibration):,} from {sp.cal_start:%Y-%m-%d}, tested on {len(sp.test):,} "
+        f"from {sp.cutoff:%Y-%m-%d}\n"
+    )
+    print(f"{'class':<10}{'target':>8}{'observed [95% CI]':>28}{'shuffled control':>20}")
+    for row, ctrl in zip(report.coverage, report.control, strict=True):
+        print(
+            f"{row.label:<10}{row.target:>8.1%}"
+            f"{f'{row.rate:.1%} [{row.low:.1%}, {row.high:.1%}]':>28}{ctrl.rate:>20.1%}"
+        )
+    print(f"\n{'alpha':>6}{'recall':>9}{'queue':>8}{'precision':>11}{'cost/1k':>10}")
+    for f in report.frontier:
+        print(
+            f"{f.alpha:>6g}{f.coverage.rate:>9.1%}{f.queue_share:>8.1%}"
+            f"{f.queue_precision:>11.1%}{f.cost_per_1k:>10,.0f}"
+        )
+    print(f"\n{headline(report)}")
+    flagged = under_covered_months(report)
+    if flagged:
+        print(f"under-covered months: {', '.join(flagged)}")
+    for note in caveats(report):
+        print(f"caveat: {note}")
+    print(f"wrote {paths['report']}, {paths['metrics'].name}, {paths['figure'].name}")
+    if args.fail_on_undercoverage and any(c.below_target for c in report.coverage):
+        return 1
+    return 0
+
+
 def _cmd_benchmark(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from chargeback_prediction.benchmark import load_transactions, run_benchmark, write_artifacts
 
@@ -1685,6 +1800,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_winrate(args, parser)
     if args.command == "bench":
         return _cmd_bench(args, parser)
+    if args.command == "conformal":
+        return _cmd_conformal(args, parser)
     if args.command == "demo":
         return _cmd_demo(args, parser)
     raise AssertionError(f"unhandled command {args.command!r}")  # pragma: no cover
