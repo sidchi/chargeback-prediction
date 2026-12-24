@@ -1,4 +1,4 @@
-"""FastAPI app: ``/v1/score``, ``/v1/explain``, ``/v1/model`` and ``/health``.
+"""FastAPI app: ``/v1/score``, ``/v1/score:batch``, ``/v1/explain``, ``/v1/model`` and ``/health``.
 
 With an online feature store (``CBP_EVENTS``), it also scores raw authorizations at
 ``/v1/score/authorization``, computing their features from per-customer state that
@@ -48,9 +48,12 @@ from chargeback_prediction.registry import (
     RegistryError,
     ShadowSink,
 )
+from chargeback_prediction.service.batch import BatchValidationError, feature_matrix
 from chargeback_prediction.service.schemas import (
     AuthorizationIn,
     AuthorizationScoreResponse,
+    BatchScoreRequest,
+    BatchScoreResponse,
     EventAccepted,
     EventIn,
     ExplainRequest,
@@ -342,6 +345,33 @@ def create_app(
                 Score(transaction_id=t.transaction_id, probability=float(p), relative_risk=p / base)
                 for t, p in zip(body.transactions, probabilities, strict=True)
             ],
+        )
+
+    @app.post("/v1/score:batch", tags=["scoring"])
+    def score_batch(
+        body: BatchScoreRequest, scorer: ScorerDep, request: Request, background: BackgroundTasks
+    ) -> BatchScoreResponse:
+        """Dispute probability for up to 50,000 transactions sent as a feature table.
+
+        The bulk twin of ``/v1/score``: one ``columns`` header, then ``rows`` of numbers, so a
+        large backfill or nightly re-score is one request, validated with numpy instead of
+        field by field, and answered with parallel arrays. Same model, same scores, same
+        shadow-scoring as ``/v1/score``."""
+        try:
+            X = feature_matrix(body.columns, body.rows, body.transaction_ids, scorer.feature_names)
+        except BatchValidationError as exc:
+            raise HTTPException(status_code=422, detail=list(exc.problems)) from None
+        probabilities = scorer.score(X)
+        runner: ShadowRunner | None = request.app.state.shadow
+        if runner is not None:
+            background.add_task(runner.run, X, body.transaction_ids, probabilities, scorer.model_id)
+        base = scorer.baseline_probability
+        return BatchScoreResponse(
+            model_id=scorer.model_id,
+            baseline_probability=base,
+            transaction_ids=body.transaction_ids,
+            probabilities=probabilities.tolist(),
+            relative_risks=(probabilities / base).tolist(),
         )
 
     @app.post("/v1/explain", tags=["scoring"])

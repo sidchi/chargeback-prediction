@@ -31,6 +31,26 @@ jobs:
       - name: Test
         run: uv run pytest
 
+  performance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install Python and dependencies
+        run: uv sync --locked
+      - name: Latency and speed-up budget (perf/budget.toml)
+        run: uv run cbp bench --budget perf/budget.toml --out artifacts/perf
+      - name: Publish the report to the job summary
+        if: always()
+        run: cat artifacts/perf/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-report
+          path: artifacts/perf/
+
   docker:
     runs-on: ubuntu-latest
     steps:
@@ -44,6 +64,8 @@ jobs:
           curl -fsS http://localhost:8000/v1/model
           curl -fsS -X POST http://localhost:8000/v1/score \
             -H 'Content-Type: application/json' -d @examples/score_request.json > score.json
+          curl -fsS -X POST http://localhost:8000/v1/score:batch \
+            -H 'Content-Type: application/json' -d @examples/batch_score_request.json > batch.json
           curl -fsS -X POST http://localhost:8000/v1/explain \
             -H 'Content-Type: application/json' -d @examples/explain_request.json > explain.json
           curl -fsS -X POST http://localhost:8000/v1/events \
@@ -54,6 +76,10 @@ jobs:
           import json
           scores = {r["transaction_id"]: r["probability"] for r in json.load(open("score.json"))["results"]}
           assert scores["txn_demo_card_testing"] > scores["txn_demo_typical_renewal"], scores
+          batch = json.load(open("batch.json"))
+          bulk = dict(zip(batch["transaction_ids"], batch["probabilities"]))
+          assert bulk.keys() == scores.keys(), batch
+          assert all(abs(bulk[k] - scores[k]) < 1e-12 for k in scores), (bulk, scores)
           explain = json.load(open("explain.json"))
           assert explain["factors"] and explain["rationale"]["reason_code"] == "visa:13.2", explain
           auth = json.load(open("auth.json"))

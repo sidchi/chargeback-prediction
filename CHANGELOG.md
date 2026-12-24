@@ -9,6 +9,14 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **Scoring performance**: a vectorised batch feature pipeline (`build_feature_frame`, about 5-7x
+  faster than the reference `build_features` on 37,000 charges, and checked against it row for
+  row), `POST /v1/score:batch` for up to 50,000 transactions per request as a feature table with
+  numpy validation and columnar responses (about 2-3x cheaper per row than `/v1/score`), and
+  `cbp bench`: p50/p90/p99 latency for features, the scorer and both endpoints, checked against
+  `perf/budget.toml` (ratio limits plus loose absolute p99 limits) in a new CI job.
+  `cbp features` now uses the vectorised pipeline by default (`--engine reference` keeps the
+  old one). See `docs/performance.md`.
 - **Segment robustness**: `cbp evaluate --data` reports PR-AUC, lift, calibration and the
   expected-cost saving by network, BIN country, plan and account tenure, with bootstrap
   intervals and Holm-corrected exact calibration tests, and adds a worst-segments section to

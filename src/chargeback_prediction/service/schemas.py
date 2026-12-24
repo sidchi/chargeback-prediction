@@ -39,6 +39,10 @@ from chargeback_prediction.synthetic.schema import CardUpdateSource, Plan, Trans
 MAX_BATCH = 1_000
 """Largest ``/v1/score`` batch. Scoring is one vectorised ``predict_proba`` call per batch."""
 
+MAX_COLUMNAR_BATCH = 50_000
+"""Largest ``/v1/score:batch`` request. The columnar body carries no per-row object, so it is
+bounded by payload size (about 10 MB of JSON at this limit), not by validation cost."""
+
 MAX_TOP_K = 10
 
 _DESCRIPTIONS = {f.name: f.description for f in FEATURES}
@@ -138,6 +142,59 @@ class ScoreResponse(BaseModel):
     model_id: str = Field(description="Model kind and artifact hash, for audit trails.")
     baseline_probability: float
     results: list[Score]
+
+
+class BatchScoreRequest(BaseModel):
+    """Feature vectors as a table: one shared header, one number list per transaction.
+
+    Compared with ``/v1/score``, the 30 feature names are sent once instead of once per row
+    (about a quarter of the bytes) and nothing is validated field by field in Python: the
+    whole matrix is range-checked with numpy after parsing. Same rules as
+    :class:`TransactionFeatures`: every feature present, none unknown, flags 0/1, counts
+    non-negative integers, the rest finite and non-negative.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    columns: list[str] = Field(
+        min_length=1,
+        description="Feature names, naming what each position of every row holds. Any order, "
+        "but exactly the model's features (see /v1/model).",
+    )
+    transaction_ids: list[TransactionId] = Field(
+        min_length=1, max_length=MAX_COLUMNAR_BATCH, description="One unique id per row."
+    )
+    rows: list[list[float]] = Field(
+        min_length=1,
+        max_length=MAX_COLUMNAR_BATCH,
+        description="Feature values: rows[i] belongs to transaction_ids[i], ordered as columns.",
+    )
+
+    @model_validator(mode="after")
+    def _consistent_shape(self) -> BatchScoreRequest:
+        if len(self.rows) != len(self.transaction_ids):
+            raise ValueError(
+                f"{len(self.rows)} rows but {len(self.transaction_ids)} transaction_ids"
+            )
+        width = len(self.columns)
+        for i, row in enumerate(self.rows):
+            if len(row) != width:
+                raise ValueError(f"rows[{i}] has {len(row)} values, expected {width} (columns)")
+        if len(set(self.transaction_ids)) != len(self.transaction_ids):
+            raise ValueError("duplicate transaction_id")
+        return self
+
+
+class BatchScoreResponse(BaseModel):
+    """Scores as parallel arrays: ``probabilities[i]`` belongs to ``transaction_ids[i]``."""
+
+    model_id: str = Field(description="Model kind and artifact hash, for audit trails.")
+    baseline_probability: float
+    transaction_ids: list[str]
+    probabilities: list[float] = Field(
+        description="Calibrated probability that a dispute is filed."
+    )
+    relative_risks: list[float] = Field(description="probability / baseline_probability.")
 
 
 class ExplainRequest(BaseModel):

@@ -5,6 +5,9 @@ over HTTP:
 
 - **`POST /v1/score`**: how likely is each of these transactions to be disputed? Batch of up to
   1,000, one vectorised `predict_proba` call.
+- **`POST /v1/score:batch`**: the same scores for a large backfill: up to 50,000
+  transactions as a feature table (`columns`, `transaction_ids`, `rows`) answered with parallel
+  arrays, about 2-3x cheaper per row than `/v1/score`. See [performance.md](performance.md).
 - **`POST /v1/explain`**: why did this one transaction score that way? Exact SHAP factors, a
   one-paragraph summary, and, if you pass the dispute's reason code, a representment
   rationale and strategy from the reasoning layer.
@@ -30,6 +33,7 @@ docker run --rm -p 8000:8000 chargeback-prediction
 
 ```bash
 curl -s localhost:8000/v1/score   -H 'Content-Type: application/json' -d @examples/score_request.json
+curl -s localhost:8000/v1/score:batch -H 'Content-Type: application/json' -d @examples/batch_score_request.json
 curl -s localhost:8000/v1/explain -H 'Content-Type: application/json' -d @examples/explain_request.json
 ```
 
@@ -104,6 +108,13 @@ it and computes the vector from an in-process online store, built so its feature
 batch pipeline's on every row (`cbp features --check-online`). That makes the service
 stateful; [online-features.md](online-features.md) covers the trade-off and the production
 shape (the same store behind a shared key-value backend).
+
+**Row-wise and columnar twins.** `/v1/score` is the self-describing contract: one object per
+transaction, every field typed and documented. `/v1/score:batch` carries the same features as a
+table so a nightly re-score is one request, not fifty. It enforces the same rules (checked over
+the whole matrix with numpy, errors naming the row and feature) and returns the same scores to
+within 1e-12; the two share the scorer and the shadow-scoring hook. The latency budget in
+`perf/budget.toml` keeps it cheaper per row ([performance.md](performance.md)).
 
 **Strict, explicit contract.** `TransactionFeatures` lists every field with its type and bounds
 (flags 0/1, counts non-negative integers, numerics finite and non-negative) and forbids unknown
