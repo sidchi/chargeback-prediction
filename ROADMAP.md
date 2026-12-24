@@ -24,3 +24,14 @@ v1.0 scores, explains and argues disputes on one static snapshot. Phase 2 makes 
 - [x] 18. Segment robustness: PR-AUC, calibration and cost by network, BIN country, plan and tenure with bootstrap intervals; worst-segment section in the model card and per-segment checks in `cbp monitor`
 - [x] 19. Scoring performance: vectorised batch feature pipeline and a `/v1/score:batch` endpoint, latency benchmark (p50/p99) with a budget enforced in CI
 - [x] 20. Public-data benchmark (taken out of order at Sid's request): `cbp benchmark` on the Kaggle "Predict Chargeback Frauds" dataset (downloaded by the user, not redistributed): loader that pseudonymises cards on read, point-in-time card-velocity features, leakage-safe out-of-fold BIN risk, the baseline models against an amount-only model with bootstrap intervals and cost-weighted decisions, an aggregates-only report, and a write-up of what transfers from the synthetic data
+
+## Phase 3
+
+Phase 2 made the pipeline behave like a production system. Phase 3 puts uncertainty and accountability around its decisions: how far to trust a score, how to keep that trust as the data moves, how to run the review desk the scores feed, and how to prove a result can be reproduced.
+- [x] 21. Conformal prediction sets: class-conditional split-conformal sets over the dispute score with a calibration window and label gaps, a shuffled control, recall-vs-queue-size frontier priced on the cost model, coverage by month, and `cbp conformal` with an undercoverage exit code
+- [ ] 22. Serve the sets: registry versions store the conformal thresholds and calibration window, `/v1/score` returns the set and decision band next to the score, and `cbp monitor` tracks coverage as labels mature
+- [ ] 23. Adaptive conformal under drift: rolling recalibration and adaptive miss-rate updates (ACI) as dispute labels mature, backtested against the static calibration window on the walk-forward origins
+- [ ] 24. Review-desk capacity: simulate an analyst queue with arrivals, service times, representment and 3DS deadlines, and choose the queue cutoff that maximises value under a daily capacity limit
+- [ ] 25. Amount-aware sets: a per-amount-band (Mondrian) taxonomy or weighted conformal so recall guarantees hold on dollars as well as counts, compared on queue size and cost
+- [ ] 26. Decision audit across segments: block and review rates, false-decline cost and recall by network, BIN country, plan and tenure with intervals, so a policy that is fine in aggregate and bad for one slice is caught
+- [ ] 27. Reproducibility and provenance: every command writes a run manifest (data and config hashes, feature-spec fingerprint, package versions, seeds), and `cbp verify` re-runs a recorded result and diffs it

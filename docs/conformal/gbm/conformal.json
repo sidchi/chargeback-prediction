@@ -1,0 +1,498 @@
+{
+  "model": "gbm",
+  "alpha_dispute": 0.1,
+  "alpha_clean": 0.1,
+  "label_gap_days": 120,
+  "windows": {
+    "train": {
+      "rows": 85960,
+      "disputes": 1139
+    },
+    "calibration": {
+      "from": "2026-08-04T23:30:25+00:00",
+      "rows": 13189,
+      "disputes": 129
+    },
+    "test": {
+      "from": "2027-02-01T12:57:36+00:00",
+      "rows": 50575,
+      "disputes": 598
+    }
+  },
+  "thresholds": {
+    "dispute_cutoff": 0.0045709772182089825,
+    "clean_cutoff": 0.00889098855871496,
+    "trivial": false
+  },
+  "coverage": [
+    {
+      "label": "dispute",
+      "n": 598,
+      "covered": 556,
+      "target": 0.9,
+      "rate": 0.9297658862876255,
+      "low": 0.9064234259156122,
+      "high": 0.9476220913327026,
+      "below_target": false
+    },
+    {
+      "label": "clean",
+      "n": 49977,
+      "covered": 43154,
+      "target": 0.9,
+      "rate": 0.8634771995117754,
+      "low": 0.8604390791447004,
+      "high": 0.8664594471622881,
+      "below_target": true
+    }
+  ],
+  "control": [
+    {
+      "label": "dispute",
+      "n": 352,
+      "covered": 310,
+      "target": 0.9,
+      "rate": 0.8806818181818182,
+      "low": 0.842641583142812,
+      "high": 0.9105028112405396,
+      "below_target": false
+    },
+    {
+      "label": "clean",
+      "n": 31530,
+      "covered": 28401,
+      "target": 0.9,
+      "rate": 0.9007611798287345,
+      "low": 0.8974120637208537,
+      "high": 0.904012654323794,
+      "below_target": false
+    }
+  ],
+  "mean_set_size": 1.6304695996045477,
+  "bands": [
+    {
+      "set": "{clean}",
+      "decision": "approve",
+      "n": 11442,
+      "share": 0.2262382600098863,
+      "disputes": 42
+    },
+    {
+      "set": "{dispute}",
+      "decision": "block",
+      "n": 7247,
+      "share": 0.14329214038556598,
+      "disputes": 424
+    },
+    {
+      "set": "{clean, dispute}",
+      "decision": "review (both)",
+      "n": 31886,
+      "share": 0.6304695996045477,
+      "disputes": 132
+    },
+    {
+      "set": "{}",
+      "decision": "review (empty)",
+      "n": 0,
+      "share": 0.0,
+      "disputes": 0
+    }
+  ],
+  "frontier": [
+    {
+      "alpha": 0.05,
+      "cutoff": 0.004231102031901912,
+      "trivial": false,
+      "coverage": {
+        "label": "dispute",
+        "n": 598,
+        "covered": 568,
+        "target": 0.95,
+        "rate": 0.9498327759197325,
+        "low": 0.9292870265576288,
+        "high": 0.9646361023909963,
+        "below_target": false
+      },
+      "naive_coverage": {
+        "label": "dispute",
+        "n": 598,
+        "covered": 518,
+        "target": 0.95,
+        "rate": 0.8662207357859532,
+        "low": 0.8365862674823424,
+        "high": 0.8911801460483225,
+        "below_target": true
+      },
+      "queue_share": 0.8288877904102817,
+      "queue_precision": 0.01354929510269316,
+      "cost_per_1k": 5477.829120118635,
+      "vs_expected_cost_per_1k": [
+        -4656.831858625802,
+        -4718.797221230846,
+        -4597.708017053879
+      ]
+    },
+    {
+      "alpha": 0.1,
+      "cutoff": 0.0045709772182089825,
+      "trivial": false,
+      "coverage": {
+        "label": "dispute",
+        "n": 598,
+        "covered": 556,
+        "target": 0.9,
+        "rate": 0.9297658862876255,
+        "low": 0.9064234259156122,
+        "high": 0.9476220913327026,
+        "below_target": false
+      },
+      "naive_coverage": {
+        "label": "dispute",
+        "n": 598,
+        "covered": 488,
+        "target": 0.9,
+        "rate": 0.8160535117056856,
+        "low": 0.7830168579208647,
+        "high": 0.8450555263590243,
+        "below_target": true
+      },
+      "queue_share": 0.7737617399901137,
+      "queue_precision": 0.014207957478343086,
+      "cost_per_1k": 5160.557737024221,
+      "vs_expected_cost_per_1k": [
+        -4339.560475531389,
+        -4401.275092115669,
+        -4279.3255326742465
+      ]
+    },
+    {
+      "alpha": 0.2,
+      "cutoff": 0.004795166642158066,
+      "trivial": false,
+      "coverage": {
+        "label": "dispute",
+        "n": 598,
+        "covered": 513,
+        "target": 0.8,
+        "rate": 0.8578595317725752,
+        "low": 0.8275839592034693,
+        "high": 0.8835667827853997,
+        "below_target": false
+      },
+      "naive_coverage": {
+        "label": "dispute",
+        "n": 598,
+        "covered": 468,
+        "target": 0.8,
+        "rate": 0.782608695652174,
+        "low": 0.7478020979727039,
+        "high": 0.8138076001400011,
+        "below_target": false
+      },
+      "queue_share": 0.4914681166584281,
+      "queue_precision": 0.02063887994850338,
+      "cost_per_1k": 3505.688472565497,
+      "vs_expected_cost_per_1k": [
+        -2684.6912110726644,
+        -2751.9569086999495,
+        -2622.386880301533
+      ]
+    },
+    {
+      "alpha": 0.3,
+      "cutoff": 0.005662779278835073,
+      "trivial": false,
+      "coverage": {
+        "label": "dispute",
+        "n": 598,
+        "covered": 470,
+        "target": 0.7,
+        "rate": 0.7859531772575251,
+        "low": 0.7513084496974723,
+        "high": 0.816947517031951,
+        "below_target": false
+      },
+      "naive_coverage": {
+        "label": "dispute",
+        "n": 598,
+        "covered": 434,
+        "target": 0.7,
+        "rate": 0.725752508361204,
+        "low": 0.6886395828136724,
+        "high": 0.7599835488148197,
+        "below_target": false
+      },
+      "queue_share": 0.28085022244191793,
+      "queue_precision": 0.033089270627992114,
+      "cost_per_1k": 2302.8730884824517,
+      "vs_expected_cost_per_1k": [
+        -1481.875826989619,
+        -1546.0481078101827,
+        -1421.6021063272367
+      ]
+    },
+    {
+      "alpha": 0.5,
+      "cutoff": 0.046315629393265834,
+      "trivial": false,
+      "coverage": {
+        "label": "dispute",
+        "n": 598,
+        "covered": 311,
+        "target": 0.5,
+        "rate": 0.520066889632107,
+        "low": 0.4800244398588379,
+        "high": 0.5598531718414724,
+        "below_target": false
+      },
+      "naive_coverage": {
+        "label": "dispute",
+        "n": 598,
+        "covered": 278,
+        "target": 0.5,
+        "rate": 0.46488294314381273,
+        "low": 0.4252587607845506,
+        "high": 0.5049554187399062,
+        "below_target": false
+      },
+      "queue_share": 0.03911023232822541,
+      "queue_precision": 0.15722952477249746,
+      "cost_per_1k": 770.81202669303,
+      "vs_expected_cost_per_1k": [
+        50.185234799802416,
+        0.4349180177954063,
+        99.69856122095881
+      ]
+    }
+  ],
+  "months": [
+    {
+      "month": "2027-02",
+      "n": 6609,
+      "disputes": 78,
+      "dispute_coverage": {
+        "label": "dispute",
+        "n": 78,
+        "covered": 75,
+        "target": 0.9,
+        "rate": 0.9615384615384616,
+        "low": 0.8929155395249817,
+        "high": 0.986834174586839,
+        "below_target": false
+      },
+      "clean_coverage": {
+        "label": "clean",
+        "n": 6531,
+        "covered": 5473,
+        "target": 0.9,
+        "rate": 0.8380033685499924,
+        "low": 0.82886927909061,
+        "high": 0.8467400723865641,
+        "below_target": true
+      }
+    },
+    {
+      "month": "2027-03",
+      "n": 7187,
+      "disputes": 69,
+      "dispute_coverage": {
+        "label": "dispute",
+        "n": 69,
+        "covered": 62,
+        "target": 0.9,
+        "rate": 0.8985507246376812,
+        "low": 0.8050811424505202,
+        "high": 0.9499833618915401,
+        "below_target": false
+      },
+      "clean_coverage": {
+        "label": "clean",
+        "n": 7118,
+        "covered": 6236,
+        "target": 0.9,
+        "rate": 0.8760887889856701,
+        "low": 0.8682311298210899,
+        "high": 0.8835407301616749,
+        "below_target": true
+      }
+    },
+    {
+      "month": "2027-04",
+      "n": 6912,
+      "disputes": 81,
+      "dispute_coverage": {
+        "label": "dispute",
+        "n": 81,
+        "covered": 72,
+        "target": 0.9,
+        "rate": 0.8888888888888888,
+        "low": 0.8021290531846268,
+        "high": 0.9404324359234948,
+        "below_target": false
+      },
+      "clean_coverage": {
+        "label": "clean",
+        "n": 6831,
+        "covered": 5998,
+        "target": 0.9,
+        "rate": 0.8780559215341824,
+        "low": 0.8700829662248244,
+        "high": 0.8856039112424383,
+        "below_target": true
+      }
+    },
+    {
+      "month": "2027-05",
+      "n": 7293,
+      "disputes": 79,
+      "dispute_coverage": {
+        "label": "dispute",
+        "n": 79,
+        "covered": 74,
+        "target": 0.9,
+        "rate": 0.9367088607594937,
+        "low": 0.860251148372212,
+        "high": 0.9726651351199316,
+        "below_target": false
+      },
+      "clean_coverage": {
+        "label": "clean",
+        "n": 7214,
+        "covered": 6285,
+        "target": 0.9,
+        "rate": 0.8712226226781259,
+        "low": 0.8632952083761145,
+        "high": 0.8787548949071327,
+        "below_target": true
+      }
+    },
+    {
+      "month": "2027-06",
+      "n": 7153,
+      "disputes": 86,
+      "dispute_coverage": {
+        "label": "dispute",
+        "n": 86,
+        "covered": 79,
+        "target": 0.9,
+        "rate": 0.9186046511627907,
+        "low": 0.8413981733460679,
+        "high": 0.9600135684612175,
+        "below_target": false
+      },
+      "clean_coverage": {
+        "label": "clean",
+        "n": 7067,
+        "covered": 6102,
+        "target": 0.9,
+        "rate": 0.8634498372718268,
+        "low": 0.8552464967632284,
+        "high": 0.871258266484111,
+        "below_target": true
+      }
+    },
+    {
+      "month": "2027-07",
+      "n": 7463,
+      "disputes": 100,
+      "dispute_coverage": {
+        "label": "dispute",
+        "n": 100,
+        "covered": 94,
+        "target": 0.9,
+        "rate": 0.94,
+        "low": 0.8752318455410406,
+        "high": 0.9722138760368118,
+        "below_target": false
+      },
+      "clean_coverage": {
+        "label": "clean",
+        "n": 7363,
+        "covered": 6357,
+        "target": 0.9,
+        "rate": 0.8633709085970392,
+        "low": 0.8553362204285782,
+        "high": 0.8710266353368294,
+        "below_target": true
+      }
+    },
+    {
+      "month": "2027-08",
+      "n": 7473,
+      "disputes": 97,
+      "dispute_coverage": {
+        "label": "dispute",
+        "n": 97,
+        "covered": 93,
+        "target": 0.9,
+        "rate": 0.9587628865979382,
+        "low": 0.8987247439592628,
+        "high": 0.9838487634138368,
+        "below_target": false
+      },
+      "clean_coverage": {
+        "label": "clean",
+        "n": 7376,
+        "covered": 6317,
+        "target": 0.9,
+        "rate": 0.8564262472885033,
+        "low": 0.8482382493066808,
+        "high": 0.86424318126869,
+        "below_target": true
+      }
+    },
+    {
+      "month": "2027-09",
+      "n": 485,
+      "disputes": 8,
+      "dispute_coverage": {
+        "label": "dispute",
+        "n": 8,
+        "covered": 7,
+        "target": 0.9,
+        "rate": 0.875,
+        "low": 0.5291118177871466,
+        "high": 0.9775825085499432,
+        "below_target": false
+      },
+      "clean_coverage": {
+        "label": "clean",
+        "n": 477,
+        "covered": 386,
+        "target": 0.9,
+        "rate": 0.8092243186582809,
+        "low": 0.7715480555136476,
+        "high": 0.8419597745380982,
+        "below_target": true
+      }
+    }
+  ],
+  "policies": [
+    {
+      "label": "Approve everything (no model)",
+      "cost_per_1k": [
+        1002.240682155215,
+        962.8458032624816,
+        1040.6064891250617
+      ]
+    },
+    {
+      "label": "Expected-cost rule (per amount)",
+      "cost_per_1k": [
+        820.9972614928324,
+        764.2783890261987,
+        876.596409293129
+      ]
+    },
+    {
+      "label": "Review queue: dispute in set (\u03b1 = 0.1)",
+      "cost_per_1k": [
+        5160.557737024221,
+        5128.843538284726,
+        5189.379617795353
+      ]
+    }
+  ],
+  "headline": "On the test window the sets cover 93.0% of disputes (target 90.0%) and 86.3% of clean charges (target 90.0%); when calibration and test rows are shuffled together the same procedure covers 88.1% and 90.1%. The shortfall in clean coverage on the real split, absent in the shuffled control, points to distribution shift between the calibration and test windows rather than a calibration bug. Reviewing every charge whose set contains \"dispute\" queues 77.4% of traffic to catch 93.0% of disputes."
+}

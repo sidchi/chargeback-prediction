@@ -9,6 +9,14 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **`cbp conformal`**: class-conditional (Mondrian) split-conformal prediction sets over the
+  dispute score, with a proven dispute-recall level that holds for any model when calibration
+  and test charges are exchangeable. Data is split in time order into train, calibration and
+  test with a label gap before each later window. The report gives coverage with Wilson
+  intervals, a shuffled control that separates a bug from distribution shift, the cutoff, queue
+  size, precision and dollar cost of each recall level against the expected-cost rule, and
+  coverage by test month. `--fail-on-undercoverage` gives scheduled jobs an exit code. See
+  `docs/conformal.md`.
 - **Scoring performance**: a vectorised batch feature pipeline (`build_feature_frame`, about 5-7x
   faster than the reference `build_features` on 37,000 charges, and checked against it row for
   row), `POST /v1/score:batch` for up to 50,000 transactions per request as a feature table with
