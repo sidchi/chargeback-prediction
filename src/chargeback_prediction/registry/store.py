@@ -4,12 +4,15 @@ Layout under the registry root::
 
     versions/v0001/model.joblib      the artifact, byte-for-byte as trained
     versions/v0001/manifest.json     kind, SHA-256, feature fingerprint, training window, metrics
+    versions/v0001/calibrations/     conformal thresholds: 0001.json, 0002.json, ... (latest wins)
     aliases.json                     {"champion": "v0001", "challenger": "v0002", "history": [...]}
-    events.jsonl                     append-only audit log: register, challenger, promote, rollback
+    events.jsonl                     append-only audit log: register, calibrate, challenger,
+                                     promote, rollback
 
 Versions never change once written; promotion only moves an alias. That keeps every score
 traceable (``model_id`` is the kind plus the artifact hash) and makes rollback a pointer swap
-rather than a retrain.
+rather than a retrain. Recalibrating does not break that rule: it adds a numbered file next to
+the artifact and leaves the earlier ones, so a past decision's ``calibration_id`` still resolves.
 
 The registry assumes a single writer (the training job or an operator) and many readers (the
 scoring service reads it once at startup). Writes go to a temporary file and are renamed into
@@ -32,12 +35,14 @@ from typing import Any
 
 import joblib
 
+from chargeback_prediction.conformal.calibration import ConformalCalibration
 from chargeback_prediction.features import FEATURE_NAMES
 from chargeback_prediction.modeling import Classifier, ModelKind
 from chargeback_prediction.registry.fingerprint import feature_fingerprint
 
 MODEL_FILE = "model.joblib"
 MANIFEST_FILE = "manifest.json"
+CALIBRATIONS_DIR = "calibrations"
 ALIASES_FILE = "aliases.json"
 EVENTS_FILE = "events.jsonl"
 CHAMPION = "champion"
@@ -249,6 +254,29 @@ class ModelRegistry:
         model: Classifier = joblib.load(path)
         return model
 
+    def calibration(self, version: str) -> ConformalCalibration | None:
+        """The newest conformal calibration of ``version``, if it has been calibrated.
+
+        Raises:
+            RegistryError: for an unknown version.
+            IntegrityError: if the thresholds were fitted for a different artifact.
+        """
+        mv = self.get(version)
+        files = self._calibration_files(version)
+        if not files:
+            return None
+        cal = ConformalCalibration.from_dict(json.loads(files[-1].read_text(encoding="utf-8")))
+        if cal.model_sha256 != mv.sha256:
+            raise IntegrityError(
+                f"{files[-1]} was fitted for artifact {cal.model_sha256[:12]}…, but {version} "
+                f"is {mv.sha256[:12]}…"
+            )
+        return cal
+
+    def _calibration_files(self, version: str) -> list[Path]:
+        base = self._version_dir(version) / CALIBRATIONS_DIR
+        return sorted(base.glob("*.json"), key=lambda p: int(p.stem))
+
     # ------------------------------------------------------------------ writing
 
     def _log(self, event: str, now: datetime | None, **fields: Any) -> None:
@@ -344,6 +372,31 @@ class ModelRegistry:
         held_out = report["models"].get(kind.value, {})
         metrics = {k: float(held_out[k]) for k in ("pr_auc", "brier", "ece") if k in held_out}
         return self.register(artifact, kind=kind, window=window, metrics=metrics, now=now)
+
+    def add_calibration(
+        self, version: str, calibration: ConformalCalibration, *, now: datetime | None = None
+    ) -> bool:
+        """Make ``calibration`` the one served with ``version``; earlier ones are kept.
+
+        Returns:
+            ``False`` when it is already the newest, so a retried job writes nothing.
+
+        Raises:
+            RegistryError: for an unknown version.
+            IntegrityError: if the thresholds were fitted for a different artifact.
+        """
+        mv = self.get(version)
+        if calibration.model_sha256 != mv.sha256:
+            raise IntegrityError(f"calibration was not fitted for the artifact of {version}")
+        if self.calibration(version) == calibration:
+            return False
+        number = len(self._calibration_files(version)) + 1
+        _write_atomic(
+            self._version_dir(version) / CALIBRATIONS_DIR / f"{number:04d}.json",
+            json.dumps(calibration.to_dict(), indent=2, sort_keys=True) + "\n",
+        )
+        self._log("calibrate", now, version=version, calibration_id=calibration.calibration_id)
+        return True
 
     def set_challenger(self, version: str | None, *, now: datetime | None = None) -> None:
         """Point the challenger alias at ``version`` (``None`` clears it).
