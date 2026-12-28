@@ -116,6 +116,10 @@ These hold across module boundaries, and each has a test that fails if it breaks
    and compared with the committed copies, and the notebook is executed end to end
    (`tests/test_features.py`, `tests/test_demo.py`, `tests/test_notebook.py`).
 
+9. **Thresholds never outlive their model.** A conformal calibration is bound to the artifact's
+   SHA-256, fitted only on charges after its training data, and tested only on charges after
+   the calibration window (`tests/test_conformal_serving.py`).
+
 ## What production would change
 
 | Here | In production |

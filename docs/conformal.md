@@ -147,4 +147,7 @@ exported from the same package.
   coverage is a natural extension of [docs/segments.md](segments.md).
 - Everything here is synthetic. Coverage shortfalls on real traffic would have causes (seasons,
   product launches, issuer changes) that the generator does not model.
-- The sets are not yet served by `/v1/score` or stored with a registry version.
+- Served sets come from `cbp registry calibrate`, which fits thresholds for an already-trained
+  artifact ([registry.md](registry.md#conformal-calibration)); `cbp conformal` is the offline
+  study that trains its own model. Coverage in production is tracked by
+  [`cbp monitor`](monitoring.md#coverage-of-served-prediction-sets).

@@ -29,7 +29,7 @@ v1.0 scores, explains and argues disputes on one static snapshot. Phase 2 makes 
 
 Phase 2 made the pipeline behave like a production system. Phase 3 puts uncertainty and accountability around its decisions: how far to trust a score, how to keep that trust as the data moves, how to run the review desk the scores feed, and how to prove a result can be reproduced.
 - [x] 21. Conformal prediction sets: class-conditional split-conformal sets over the dispute score with a calibration window and label gaps, a shuffled control, recall-vs-queue-size frontier priced on the cost model, coverage by month, and `cbp conformal` with an undercoverage exit code
-- [ ] 22. Serve the sets: registry versions store the conformal thresholds and calibration window, `/v1/score` returns the set and decision band next to the score, and `cbp monitor` tracks coverage as labels mature
+- [x] 22. Serve the sets: registry versions store the conformal thresholds and calibration window, `/v1/score` returns the set and decision band next to the score, and `cbp monitor` tracks coverage as labels mature
 - [ ] 23. Adaptive conformal under drift: rolling recalibration and adaptive miss-rate updates (ACI) as dispute labels mature, backtested against the static calibration window on the walk-forward origins
 - [ ] 24. Review-desk capacity: simulate an analyst queue with arrivals, service times, representment and 3DS deadlines, and choose the queue cutoff that maximises value under a daily capacity limit
 - [ ] 25. Amount-aware sets: a per-amount-band (Mondrian) taxonomy or weighted conformal so recall guarantees hold on dollars as well as counts, compared on queue size and cost

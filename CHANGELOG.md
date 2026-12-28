@@ -9,6 +9,13 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **Served prediction sets**: `cbp registry calibrate` fits conformal thresholds for a model
+  version on matured charges it did not train on and stores them with the version, bound to the
+  artifact hash and append-only. `/v1/score`, `/v1/score:batch` and `/v1/score/authorization`
+  return the prediction set and an `approve` / `block` / `review` band with a `calibration_id`;
+  the fields are `null` without a calibration. `cbp monitor --registry` tracks per-class
+  coverage on matured post-calibration traffic, with a test that allows for calibration-set
+  noise, and counts it towards `--fail-on`.
 - **`cbp conformal`**: class-conditional (Mondrian) split-conformal prediction sets over the
   dispute score, with a proven dispute-recall level that holds for any model when calibration
   and test charges are exchangeable. Data is split in time order into train, calibration and

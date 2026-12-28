@@ -94,6 +94,29 @@ still matters for the calibrated model: a policy that blocks "the riskiest 1% of
 blocks a different population once the score distribution moves, even if each probability
 is right.
 
+## Coverage of served prediction sets
+
+With `--registry`, `cbp monitor` scores with the champion and, if it is
+[calibrated](registry.md#conformal-calibration), adds a third check: of the matured charges
+*after* the calibration window, what share have their true label in the set, for disputes and
+for clean charges, per window and pooled. It counts towards `--fail-on`, and the numbers go to
+`monitoring.json` under `conformal`.
+
+The shortfall is tested one-sided as
+`z = (target − observed) / sqrt(target (1 − target) (1/n + 1/(n_cal + 2)))`, warning at 2 and
+alerting at 3. The `1/(n_cal + 2)` term is the spread of true coverage between calibration
+draws: a guarantee that holds on average does not promise that one set of thresholds, fitted on
+a few hundred disputes, covers exactly 90%. A test simulates exchangeable data and checks that
+dropping the term more than doubles the false alarms. A class with fewer than 20 matured charges
+is `pending`.
+
+On the three-year synthetic history (calibrated on 2027-02-01 → 04-30), pooled coverage is 94.3%
+of 370 disputes and 90.3% of 29,497 clean charges. The same run reports the model
+*over*-predicting disputes in half of its labeled windows. Both are true: the thresholds were
+fitted to the model's scores as they are, so coverage only needs later scores to behave like the
+calibration window's, not to be correct probabilities. The calibration check is about the
+probability; the coverage check is about the set.
+
 ## Design notes and limits
 
 - **The reference is the training window**, because that is what the model learned from. A
@@ -105,6 +128,8 @@ is right.
 - **Labels mature late.** In the default run, the last four months have no matured labels.
   For those months the drift checks are the only evidence, which is why they alert on their own
   instead of waiting for labels.
+- **Coverage windows are not corrected for multiplicity.** Two classes across several windows
+  will produce an occasional `warn` by chance; the pooled row is the one to act on.
 - **Segments are a separate check.** Over- and under-prediction on different segments cancel in
   the aggregate count. `cbp monitor --data data/synthetic` adds exact, Holm-corrected calibration
   tests by network, BIN country, plan and tenure; see [segments.md](segments.md).
