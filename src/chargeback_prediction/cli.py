@@ -413,6 +413,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="exit with status 1 if the overall status reaches this level (for scheduled jobs)",
     )
     mon.add_argument(
+        "--registry",
+        type=Path,
+        help="monitor this registry's champion (instead of --models/--model) and, if it is "
+        "calibrated, the coverage of its prediction sets, which counts towards --fail-on",
+    )
+    mon.add_argument(
         "--data",
         type=Path,
         help="dataset directory of the monitored charges; adds calibration checks by network, "
@@ -719,6 +725,34 @@ def _add_registry_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser
 
     rsub.add_parser("list", parents=[common], help="List versions and aliases.")
 
+    cal = rsub.add_parser(
+        "calibrate",
+        parents=[common],
+        help="Fit conformal thresholds for a version, so /v1/score serves prediction sets.",
+        description="Calibrate on matured charges the model did not train on. The newest "
+        "calibration of the champion is served after the service restarts. See "
+        "docs/registry.md.",
+    )
+    cal.add_argument("--version", help="version to calibrate (default: the champion)")
+    cal.add_argument(
+        "--features",
+        type=Path,
+        default=Path("data/features.csv"),
+        help="feature table with matured labels after the training data",
+    )
+    cal.add_argument(
+        "--since",
+        type=_utc_date,
+        help="start of the calibration window (default: the version's training date)",
+    )
+    cal.add_argument(
+        "--until",
+        type=_utc_date,
+        help="exclusive end of the window; later charges are left to test coverage",
+    )
+    cal.add_argument("--alpha-dispute", type=float, default=0.10, help="miss rate on disputes")
+    cal.add_argument("--alpha-clean", type=float, default=0.10, help="miss rate on clean charges")
+
     gate = GateConfig()
     pr = rsub.add_parser(
         "promote",
@@ -780,7 +814,10 @@ def _cmd_registry(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         if args.registry_command == "rollback":
             restored = registry.rollback()
             print(f"champion is now {restored.version} ({restored.model_id})")
+            _warn_if_uncalibrated(registry, restored.version)
             return 0
+        if args.registry_command == "calibrate":
+            return _registry_calibrate(registry, args)
         if args.registry_command == "shadow-report":
             return _registry_shadow_report(registry, args, parser)
     except FileNotFoundError as exc:
@@ -811,19 +848,73 @@ def _registry_register(registry: ModelRegistry, args: argparse.Namespace) -> int
     return 0
 
 
+def _warn_if_uncalibrated(registry: ModelRegistry, version: str) -> None:
+    """A new champion without thresholds silently stops serving sets; say so."""
+    if registry.calibration(version) is None:
+        print(
+            f"note: {version} has no conformal calibration, so it serves no prediction sets; "
+            f"run `cbp registry calibrate --version {version}`"
+        )
+
+
+def _registry_calibrate(registry: ModelRegistry, args: argparse.Namespace) -> int:
+    from chargeback_prediction.conformal import calibrate_model
+    from chargeback_prediction.registry import RegistryError
+
+    champion = registry.champion()
+    if args.version:
+        mv = registry.get(args.version)
+    elif champion is not None:
+        mv = champion
+    else:
+        raise RegistryError("no champion yet; `cbp registry register` promotes the first model")
+    calibration = calibrate_model(
+        registry.load(mv.version),
+        FeatureMatrix.read_csv(args.features),
+        model_sha256=mv.sha256,
+        train_end=mv.window.train_end,
+        since=args.since or mv.window.cutoff,
+        until=args.until,
+        alpha_dispute=args.alpha_dispute,
+        alpha_clean=args.alpha_clean,
+    )
+    created = registry.add_calibration(mv.version, calibration)
+    p = calibration.predictor
+    verb = "calibrated" if created else "unchanged"
+    print(
+        f"{verb} {mv.version} ({mv.model_id}): {calibration.calibration_id}\n"
+        f"window {calibration.start:%Y-%m-%d} → {calibration.end:%Y-%m-%d}: "
+        f"{p.n_dispute:,} disputed, {p.n_clean:,} clean\n"
+        f"'dispute' in the set at score >= {p.dispute_cutoff:.4f} (target "
+        f"{1 - p.alpha_dispute:.0%}); 'clean' at score <= {p.clean_cutoff:.4f} (target "
+        f"{1 - p.alpha_clean:.0%})"
+    )
+    if p.is_trivial:
+        print(
+            "warning: too few calibration rows for a requested level, so one label is in "
+            "every set; widen the window or raise alpha"
+        )
+    return 0
+
+
 def _registry_list(registry: ModelRegistry) -> int:
     versions = registry.versions()
     if not versions:
         print(f"{registry.root} is empty; run `cbp registry register`")
         return 0
     roles = {v: a for a, v in registry.aliases().items()}
-    print(f"{'version':<9}{'model':<22}{'features':<18}{'cutoff':<12}{'PR-AUC':>8}  alias")
+    print(
+        f"{'version':<9}{'model':<22}{'features':<18}{'cutoff':<12}{'PR-AUC':>8}  "
+        f"{'calibration':<18}alias"
+    )
     for mv in versions:
         pr_auc = mv.metrics.get("pr_auc")
+        calibration = registry.calibration(mv.version)
         print(
             f"{mv.version:<9}{mv.model_id:<22}{mv.feature_fingerprint:<18}"
             f"{mv.window.cutoff:%Y-%m-%d}  "
-            f"{f'{pr_auc:.3f}' if pr_auc is not None else '—':>8}  {roles.get(mv.version, '')}"
+            f"{f'{pr_auc:.3f}' if pr_auc is not None else '—':>8}  "
+            f"{calibration.calibration_id if calibration else '—':<18}{roles.get(mv.version, '')}"
         )
     return 0
 
@@ -868,6 +959,7 @@ def _registry_promote(
         registry.promote(candidate.version, gate=result.to_dict(), forced=not result.passed)
         note = " (forced past the gate)" if not result.passed else ""
         print(f"\npromoted {candidate.version} to champion{note}; was {champion.version}")
+        _warn_if_uncalibrated(registry, candidate.version)
         return 0
     return 1
 
@@ -1293,15 +1385,33 @@ def _cmd_serve(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int
 
 def _cmd_monitor(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from chargeback_prediction.explain import load_model
-    from chargeback_prediction.monitoring import Status, monitor
+    from chargeback_prediction.monitoring import Status, coverage, monitor
     from chargeback_prediction.monitoring.report import write_artifacts
+    from chargeback_prediction.registry import ModelRegistry, RegistryError
     from chargeback_prediction.segments import monitor as segment_monitor
 
     kind = ModelKind(args.model)
-    try:
-        model = load_model(args.models, kind)
-    except FileNotFoundError as exc:
-        parser.error(f"{exc} not found; run `cbp train` first")
+    split = TrainConfig()
+    calibration = None
+    if args.registry is None:
+        try:
+            model = load_model(args.models, kind)
+        except FileNotFoundError as exc:
+            parser.error(f"{exc} not found; run `cbp train` first")
+    else:
+        try:
+            registry = ModelRegistry(args.registry)
+            champion = registry.champion()
+            if champion is None:
+                parser.error(f"{args.registry} has no champion; run `cbp registry register`")
+            model, kind = registry.load(champion.version), champion.kind
+            calibration = registry.calibration(champion.version)
+        except RegistryError as exc:
+            parser.error(str(exc))
+        split = TrainConfig(
+            test_fraction=champion.window.test_fraction,
+            label_gap_days=champion.window.label_gap_days,
+        )
     try:
         reference = FeatureMatrix.read_csv(args.features)
         current = FeatureMatrix.read_csv(args.current) if args.current else None
@@ -1316,8 +1426,20 @@ def _cmd_monitor(args: argparse.Namespace, parser: argparse.ArgumentParser) -> i
             psi_alert=args.psi_alert,
             z_warn=args.z_warn,
             z_alert=args.z_alert,
+            split=split,
         )
         report = monitor(model, reference, current, config)
+        sets = (
+            coverage.monitor_coverage(
+                model,
+                current if current is not None else reference,
+                calibration,
+                monitored_from=report.monitored_from,
+                config=config,
+            )
+            if calibration is not None
+            else None
+        )
         labels = _read_segment_labels(args.data, parser)
         segments = (
             segment_monitor.monitor_segments(
@@ -1337,6 +1459,14 @@ def _cmd_monitor(args: argparse.Namespace, parser: argparse.ArgumentParser) -> i
         payload = json.loads(paths["metrics"].read_text(encoding="utf-8"))
         payload["status"] = status.label
         payload["segments"] = segment_monitor.to_json(segments)
+        paths["metrics"].write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    if sets is not None:
+        status = max(status, sets.status)
+        with paths["report"].open("a", encoding="utf-8") as fh:
+            fh.write(coverage.render_markdown(sets))
+        payload = json.loads(paths["metrics"].read_text(encoding="utf-8"))
+        payload["status"] = status.label
+        payload["conformal"] = coverage.to_json(sets)
         paths["metrics"].write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
     print(
@@ -1358,6 +1488,10 @@ def _cmd_monitor(args: argparse.Namespace, parser: argparse.ArgumentParser) -> i
         )
     if segments is not None:
         print("\n" + "\n".join(segment_monitor.summary_lines(segments)))
+    if sets is not None:
+        print("\n" + "\n".join(coverage.summary_lines(sets)))
+    elif args.registry is not None:
+        print("\nconformal coverage: the champion has no calibration (`cbp registry calibrate`)")
     print(f"\nstatus: {status.label}. {report.headline()}")
     print(f"wrote {paths['report']} and {paths['metrics'].name}")
     threshold = {"never": None, "warn": Status.WARN, "alert": Status.ALERT}[args.fail_on]
