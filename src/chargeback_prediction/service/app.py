@@ -54,6 +54,7 @@ from chargeback_prediction.service.schemas import (
     AuthorizationScoreResponse,
     BatchScoreRequest,
     BatchScoreResponse,
+    ConformalInfo,
     EventAccepted,
     EventIn,
     ExplainRequest,
@@ -227,6 +228,23 @@ def _online_error(_: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=status, content={"detail": str(exc)})
 
 
+def _conformal_info(scorer: Scorer) -> ConformalInfo | None:
+    cal = scorer.calibration
+    if cal is None:
+        return None
+    return ConformalInfo(
+        calibration_id=cal.calibration_id,
+        alpha_dispute=cal.predictor.alpha_dispute,
+        alpha_clean=cal.predictor.alpha_clean,
+        dispute_cutoff=cal.predictor.dispute_cutoff,
+        clean_cutoff=cal.predictor.clean_cutoff,
+        calibration_start=cal.start,
+        calibration_end=cal.end,
+        calibration_disputes=cal.predictor.n_dispute,
+        calibration_clean=cal.predictor.n_clean,
+    )
+
+
 def _factors(explanation: TransactionExplanation) -> list[FactorOut]:
     return [
         FactorOut(
@@ -319,6 +337,7 @@ def create_app(
             registry_version=scorer.registry_version,
             shadow=shadow_info,
             online=_online_info(request.app.state.online),
+            conformal=_conformal_info(scorer),
         )
 
     @app.post("/v1/score", tags=["scoring"])
@@ -338,12 +357,24 @@ def create_app(
             ids = [t.transaction_id for t in body.transactions]
             background.add_task(runner.run, X, ids, probabilities, scorer.model_id)
         base = scorer.baseline_probability
+        decisions = scorer.decide(probabilities)
         return ScoreResponse(
             model_id=scorer.model_id,
             baseline_probability=base,
+            conformal=_conformal_info(scorer),
             results=[
-                Score(transaction_id=t.transaction_id, probability=float(p), relative_risk=p / base)
-                for t, p in zip(body.transactions, probabilities, strict=True)
+                Score.model_validate(
+                    {
+                        "transaction_id": t.transaction_id,
+                        "probability": float(p),
+                        "relative_risk": float(p / base),
+                        "prediction_set": labels,
+                        "band": band,
+                    }
+                )
+                for t, p, (labels, band) in zip(
+                    body.transactions, probabilities, decisions, strict=True
+                )
             ],
         )
 
@@ -366,12 +397,18 @@ def create_app(
         if runner is not None:
             background.add_task(runner.run, X, body.transaction_ids, probabilities, scorer.model_id)
         base = scorer.baseline_probability
-        return BatchScoreResponse(
-            model_id=scorer.model_id,
-            baseline_probability=base,
-            transaction_ids=body.transaction_ids,
-            probabilities=probabilities.tolist(),
-            relative_risks=(probabilities / base).tolist(),
+        decisions = None if scorer.calibration is None else scorer.decide(probabilities)
+        return BatchScoreResponse.model_validate(
+            {
+                "model_id": scorer.model_id,
+                "baseline_probability": base,
+                "transaction_ids": body.transaction_ids,
+                "probabilities": probabilities.tolist(),
+                "relative_risks": (probabilities / base).tolist(),
+                "prediction_sets": None if decisions is None else [d[0] for d in decisions],
+                "bands": None if decisions is None else [d[1] for d in decisions],
+                "conformal": _conformal_info(scorer),
+            }
         )
 
     @app.post("/v1/explain", tags=["scoring"])
@@ -423,13 +460,19 @@ def create_app(
                 runner.run, X, [body.transaction_id], np.array([probability]), scorer.model_id
             )
         base = scorer.baseline_probability
-        return AuthorizationScoreResponse(
-            model_id=scorer.model_id,
-            transaction_id=body.transaction_id,
-            probability=probability,
-            baseline_probability=base,
-            relative_risk=probability / base,
-            features=features,
+        ((labels, band),) = scorer.decide(np.array([probability]))
+        return AuthorizationScoreResponse.model_validate(
+            {
+                "model_id": scorer.model_id,
+                "transaction_id": body.transaction_id,
+                "probability": probability,
+                "baseline_probability": base,
+                "relative_risk": probability / base,
+                "features": features,
+                "prediction_set": labels,
+                "band": band,
+                "conformal": _conformal_info(scorer),
+            }
         )
 
     @app.post("/v1/events", tags=["online features"])

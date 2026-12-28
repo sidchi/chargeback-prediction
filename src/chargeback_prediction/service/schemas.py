@@ -129,6 +129,33 @@ class ScoreRequest(BaseModel):
         return self
 
 
+Label = Literal["clean", "dispute"]
+DecisionBand = Literal["approve", "block", "review"]
+
+_SET_DESCRIPTION = (
+    "Conformal prediction set: the labels that remain plausible at the calibrated levels. Null "
+    "when the model has no calibration."
+)
+_BAND_DESCRIPTION = (
+    "Advisory decision implied by the set: approve ({clean}), block ({dispute}), or review "
+    "(both labels, or neither)."
+)
+
+
+class ConformalInfo(BaseModel):
+    """The calibration behind every prediction set in a response."""
+
+    calibration_id: str = Field(description="Content hash of the thresholds, for audit trails.")
+    alpha_dispute: float = Field(description="Target miss rate on disputed charges.")
+    alpha_clean: float = Field(description="Target miss rate on clean charges.")
+    dispute_cutoff: float = Field(description="'dispute' is in the set at or above this score.")
+    clean_cutoff: float = Field(description="'clean' is in the set at or below this score.")
+    calibration_start: datetime
+    calibration_end: datetime = Field(description="Exclusive.")
+    calibration_disputes: int
+    calibration_clean: int
+
+
 class Score(BaseModel):
     transaction_id: str
     probability: float = Field(description="Calibrated probability that a dispute is filed.")
@@ -136,12 +163,15 @@ class Score(BaseModel):
         description="probability / baseline_probability: how many times riskier than a "
         "typical transaction."
     )
+    prediction_set: list[Label] | None = Field(default=None, description=_SET_DESCRIPTION)
+    band: DecisionBand | None = Field(default=None, description=_BAND_DESCRIPTION)
 
 
 class ScoreResponse(BaseModel):
     model_id: str = Field(description="Model kind and artifact hash, for audit trails.")
     baseline_probability: float
     results: list[Score]
+    conformal: ConformalInfo | None = None
 
 
 class BatchScoreRequest(BaseModel):
@@ -195,6 +225,9 @@ class BatchScoreResponse(BaseModel):
         description="Calibrated probability that a dispute is filed."
     )
     relative_risks: list[float] = Field(description="probability / baseline_probability.")
+    prediction_sets: list[list[Label]] | None = Field(default=None, description=_SET_DESCRIPTION)
+    bands: list[DecisionBand] | None = Field(default=None, description=_BAND_DESCRIPTION)
+    conformal: ConformalInfo | None = None
 
 
 class ExplainRequest(BaseModel):
@@ -294,6 +327,9 @@ class ModelInfo(BaseModel):
     online: OnlineInfo | None = Field(
         default=None, description="The online feature store, when one is configured."
     )
+    conformal: ConformalInfo | None = Field(
+        default=None, description="Conformal calibration of the champion, if it has one."
+    )
 
 
 class Health(BaseModel):
@@ -354,6 +390,9 @@ class AuthorizationScoreResponse(BaseModel):
     features: TransactionFeatures = Field(
         description="The vector the online store computed and the model scored, for audit."
     )
+    prediction_set: list[Label] | None = Field(default=None, description=_SET_DESCRIPTION)
+    band: DecisionBand | None = Field(default=None, description=_BAND_DESCRIPTION)
+    conformal: ConformalInfo | None = None
 
 
 class CustomerCreatedIn(BaseModel):
