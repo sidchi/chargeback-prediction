@@ -122,8 +122,8 @@ Numbers are from [conformal/report.md](conformal/report.md); intervals are 95%.
   for a smaller one of large ones; it is not built here.
 - **Time is the enemy of the guarantee.** The assumption that fails in practice is
   exchangeability, not the maths. The monthly table and `--fail-on-undercoverage` are how a
-  scheduled job notices; an adaptive scheme that updates thresholds as labels mature is the
-  natural next step.
+  scheduled job notices; [adaptive.md](adaptive.md) backtests thresholds that update as labels
+  mature.
 
 ## API
 

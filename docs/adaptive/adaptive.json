@@ -1,0 +1,1068 @@
+{
+  "model": "logreg",
+  "alpha_dispute": 0.1,
+  "alpha_clean": 0.1,
+  "gamma": 0.05,
+  "label_gap_days": 120,
+  "train_rows": 30470,
+  "calibration": [
+    "2025-10-28T00:00:00+00:00",
+    "2026-01-26T00:00:00+00:00"
+  ],
+  "first_feedback_window": 5,
+  "schemes": [
+    {
+      "scheme": "static",
+      "gamma": 0.05,
+      "dispute_coverage": 0.9646381578947368,
+      "clean_coverage": 0.8089715244158121,
+      "queue_share": 0.9882805139993217,
+      "cost_per_1k": 6383.6475505897415,
+      "vs_static_per_1k": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "windows": [
+        {
+          "from": "2026-05-26T00:00:00+00:00",
+          "n": 6361,
+          "disputes": 72,
+          "dispute_coverage": 1.0,
+          "clean_coverage": 0.8564159643822548,
+          "queue_share": 0.9927684326363779,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-06-25T00:00:00+00:00",
+          "n": 6425,
+          "disputes": 71,
+          "dispute_coverage": 0.9859154929577465,
+          "clean_coverage": 0.8474976392823418,
+          "queue_share": 0.9925291828793774,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-07-25T00:00:00+00:00",
+          "n": 6456,
+          "disputes": 62,
+          "dispute_coverage": 0.9838709677419355,
+          "clean_coverage": 0.8437597747888645,
+          "queue_share": 0.991635687732342,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-08-24T00:00:00+00:00",
+          "n": 6564,
+          "disputes": 62,
+          "dispute_coverage": 0.9838709677419355,
+          "clean_coverage": 0.8300522916025839,
+          "queue_share": 0.9937538086532602,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-09-23T00:00:00+00:00",
+          "n": 6539,
+          "disputes": 78,
+          "dispute_coverage": 0.9615384615384616,
+          "clean_coverage": 0.8328432131249033,
+          "queue_share": 0.992659428047102,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-10-23T00:00:00+00:00",
+          "n": 6593,
+          "disputes": 58,
+          "dispute_coverage": 0.9655172413793104,
+          "clean_coverage": 0.8269319051262433,
+          "queue_share": 0.9910511148187472,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-11-22T00:00:00+00:00",
+          "n": 6672,
+          "disputes": 71,
+          "dispute_coverage": 1.0,
+          "clean_coverage": 0.8238145735494622,
+          "queue_share": 0.9913069544364509,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-12-22T00:00:00+00:00",
+          "n": 7132,
+          "disputes": 100,
+          "dispute_coverage": 0.9,
+          "clean_coverage": 0.8186860068259386,
+          "queue_share": 0.9756029164329781,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-01-21T00:00:00+00:00",
+          "n": 7261,
+          "disputes": 97,
+          "dispute_coverage": 0.9278350515463918,
+          "clean_coverage": 0.8213288665549973,
+          "queue_share": 0.9708029197080292,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-02-20T00:00:00+00:00",
+          "n": 7023,
+          "disputes": 70,
+          "dispute_coverage": 1.0,
+          "clean_coverage": 0.8031065727024306,
+          "queue_share": 0.9837676206749253,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-03-22T00:00:00+00:00",
+          "n": 6962,
+          "disputes": 74,
+          "dispute_coverage": 0.9594594594594594,
+          "clean_coverage": 0.7923925667828107,
+          "queue_share": 0.9906636024130997,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-04-21T00:00:00+00:00",
+          "n": 7010,
+          "disputes": 84,
+          "dispute_coverage": 0.9642857142857143,
+          "clean_coverage": 0.7841466936182501,
+          "queue_share": 0.9907275320970043,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-05-21T00:00:00+00:00",
+          "n": 7093,
+          "disputes": 79,
+          "dispute_coverage": 0.9620253164556962,
+          "clean_coverage": 0.7751639577986883,
+          "queue_share": 0.9909770195967855,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-06-20T00:00:00+00:00",
+          "n": 7155,
+          "disputes": 89,
+          "dispute_coverage": 0.9775280898876404,
+          "clean_coverage": 0.7654967449759411,
+          "queue_share": 0.9897973445143257,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-07-20T00:00:00+00:00",
+          "n": 7237,
+          "disputes": 102,
+          "dispute_coverage": 0.9607843137254902,
+          "clean_coverage": 0.7601962158374211,
+          "queue_share": 0.9893602321403897,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-08-19T00:00:00+00:00",
+          "n": 3665,
+          "disputes": 47,
+          "dispute_coverage": 0.9361702127659575,
+          "clean_coverage": 0.7509673852957435,
+          "queue_share": 0.9874488403819918,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        }
+      ]
+    },
+    {
+      "scheme": "rolling",
+      "gamma": 0.05,
+      "dispute_coverage": 0.8922697368421053,
+      "clean_coverage": 0.8690771166088515,
+      "queue_share": 0.9353261483965783,
+      "cost_per_1k": 6065.176387685119,
+      "vs_static_per_1k": [
+        318.4711629046229,
+        291.34679061310555,
+        343.7781597510075
+      ],
+      "windows": [
+        {
+          "from": "2026-05-26T00:00:00+00:00",
+          "n": 6361,
+          "disputes": 72,
+          "dispute_coverage": 1.0,
+          "clean_coverage": 0.8564159643822548,
+          "queue_share": 0.9927684326363779,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-06-25T00:00:00+00:00",
+          "n": 6425,
+          "disputes": 71,
+          "dispute_coverage": 0.9859154929577465,
+          "clean_coverage": 0.8600881334592383,
+          "queue_share": 0.9926848249027237,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-07-25T00:00:00+00:00",
+          "n": 6456,
+          "disputes": 62,
+          "dispute_coverage": 0.9838709677419355,
+          "clean_coverage": 0.8650297153581482,
+          "queue_share": 0.9919454770755886,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-08-24T00:00:00+00:00",
+          "n": 6564,
+          "disputes": 62,
+          "dispute_coverage": 0.967741935483871,
+          "clean_coverage": 0.8597354660104584,
+          "queue_share": 0.9907068860450945,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-09-23T00:00:00+00:00",
+          "n": 6539,
+          "disputes": 78,
+          "dispute_coverage": 0.8846153846153846,
+          "clean_coverage": 0.8712273641851107,
+          "queue_share": 0.8718458479889891,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-10-23T00:00:00+00:00",
+          "n": 6593,
+          "disputes": 58,
+          "dispute_coverage": 0.9137931034482759,
+          "clean_coverage": 0.8713083397092578,
+          "queue_share": 0.9435765205521007,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-11-22T00:00:00+00:00",
+          "n": 6672,
+          "disputes": 71,
+          "dispute_coverage": 0.9154929577464789,
+          "clean_coverage": 0.8750189365247689,
+          "queue_share": 0.9279076738609112,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-12-22T00:00:00+00:00",
+          "n": 7132,
+          "disputes": 100,
+          "dispute_coverage": 0.65,
+          "clean_coverage": 0.875995449374289,
+          "queue_share": 0.8829220415030847,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-01-21T00:00:00+00:00",
+          "n": 7261,
+          "disputes": 97,
+          "dispute_coverage": 0.6907216494845361,
+          "clean_coverage": 0.8859575656058069,
+          "queue_share": 0.7755130147362622,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-02-20T00:00:00+00:00",
+          "n": 7023,
+          "disputes": 70,
+          "dispute_coverage": 0.8857142857142857,
+          "clean_coverage": 0.8774629656263483,
+          "queue_share": 0.8543357539513029,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-03-22T00:00:00+00:00",
+          "n": 6962,
+          "disputes": 74,
+          "dispute_coverage": 0.9054054054054054,
+          "clean_coverage": 0.8763066202090593,
+          "queue_share": 0.9001723642631427,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-04-21T00:00:00+00:00",
+          "n": 7010,
+          "disputes": 84,
+          "dispute_coverage": 0.8809523809523809,
+          "clean_coverage": 0.8687554143805949,
+          "queue_share": 0.9310984308131242,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-05-21T00:00:00+00:00",
+          "n": 7093,
+          "disputes": 79,
+          "dispute_coverage": 0.9493670886075949,
+          "clean_coverage": 0.868548617051611,
+          "queue_share": 0.9885802904271818,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-06-20T00:00:00+00:00",
+          "n": 7155,
+          "disputes": 89,
+          "dispute_coverage": 0.9550561797752809,
+          "clean_coverage": 0.8620152844607982,
+          "queue_share": 0.9883997204751922,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-07-20T00:00:00+00:00",
+          "n": 7237,
+          "disputes": 102,
+          "dispute_coverage": 0.9607843137254902,
+          "clean_coverage": 0.863770147161878,
+          "queue_share": 0.988945695730275,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2027-08-19T00:00:00+00:00",
+          "n": 3665,
+          "disputes": 47,
+          "dispute_coverage": 0.8936170212765957,
+          "clean_coverage": 0.861249309010503,
+          "queue_share": 0.9841746248294679,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        }
+      ]
+    },
+    {
+      "scheme": "aci",
+      "gamma": 0.05,
+      "dispute_coverage": 0.9564144736842105,
+      "clean_coverage": 0.8364655205275797,
+      "queue_share": 0.9872630666616422,
+      "cost_per_1k": 6380.930009986057,
+      "vs_static_per_1k": [
+        2.717540603685009,
+        -5.7829994795006705,
+        10.77472517145872
+      ],
+      "windows": [
+        {
+          "from": "2026-05-26T00:00:00+00:00",
+          "n": 6361,
+          "disputes": 72,
+          "dispute_coverage": 1.0,
+          "clean_coverage": 0.8564159643822548,
+          "queue_share": 0.9927684326363779,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-06-25T00:00:00+00:00",
+          "n": 6425,
+          "disputes": 71,
+          "dispute_coverage": 0.9859154929577465,
+          "clean_coverage": 0.8474976392823418,
+          "queue_share": 0.9925291828793774,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-07-25T00:00:00+00:00",
+          "n": 6456,
+          "disputes": 62,
+          "dispute_coverage": 0.9838709677419355,
+          "clean_coverage": 0.8437597747888645,
+          "queue_share": 0.991635687732342,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-08-24T00:00:00+00:00",
+          "n": 6564,
+          "disputes": 62,
+          "dispute_coverage": 0.9838709677419355,
+          "clean_coverage": 0.8300522916025839,
+          "queue_share": 0.9937538086532602,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-09-23T00:00:00+00:00",
+          "n": 6539,
+          "disputes": 78,
+          "dispute_coverage": 0.9615384615384616,
+          "clean_coverage": 0.8328432131249033,
+          "queue_share": 0.992659428047102,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-10-23T00:00:00+00:00",
+          "n": 6593,
+          "disputes": 58,
+          "dispute_coverage": 0.9655172413793104,
+          "clean_coverage": 0.8319816373374139,
+          "queue_share": 0.9910511148187472,
+          "alpha_dispute": 0.10500000000000001,
+          "alpha_clean": 0.09782079821911274
+        },
+        {
+          "from": "2026-11-22T00:00:00+00:00",
+          "n": 6672,
+          "disputes": 71,
+          "dispute_coverage": 0.9859154929577465,
+          "clean_coverage": 0.8335100742311771,
+          "queue_share": 0.9911570743405276,
+          "alpha_dispute": 0.10929577464788734,
+          "alpha_clean": 0.09519568018322984
+        },
+        {
+          "from": "2026-12-22T00:00:00+00:00",
+          "n": 7132,
+          "disputes": 100,
+          "dispute_coverage": 0.87,
+          "clean_coverage": 0.8316268486916951,
+          "queue_share": 0.9718171620863713,
+          "alpha_dispute": 0.11348932303498412,
+          "alpha_clean": 0.09238366892267307
+        },
+        {
+          "from": "2027-01-21T00:00:00+00:00",
+          "n": 7261,
+          "disputes": 97,
+          "dispute_coverage": 0.8969072164948454,
+          "clean_coverage": 0.8408710217755444,
+          "queue_share": 0.9670844236331084,
+          "alpha_dispute": 0.11768287142208089,
+          "alpha_clean": 0.08888628350280225
+        },
+        {
+          "from": "2027-02-20T00:00:00+00:00",
+          "n": 7023,
+          "disputes": 70,
+          "dispute_coverage": 1.0,
+          "clean_coverage": 0.8304329066589962,
+          "queue_share": 0.9810622241207462,
+          "alpha_dispute": 0.12075979449900397,
+          "alpha_clean": 0.08552844415904742
+        },
+        {
+          "from": "2027-03-22T00:00:00+00:00",
+          "n": 6962,
+          "disputes": 74,
+          "dispute_coverage": 0.9594594594594594,
+          "clean_coverage": 0.8291231126596981,
+          "queue_share": 0.9893708704395289,
+          "alpha_dispute": 0.12403565656796949,
+          "alpha_clean": 0.08212752602591812
+        },
+        {
+          "from": "2027-04-21T00:00:00+00:00",
+          "n": 7010,
+          "disputes": 84,
+          "dispute_coverage": 0.9642857142857143,
+          "clean_coverage": 0.8302050245451921,
+          "queue_share": 0.9901569186875891,
+          "alpha_dispute": 0.1283314312158568,
+          "alpha_clean": 0.07880302973747698
+        },
+        {
+          "from": "2027-05-21T00:00:00+00:00",
+          "n": 7093,
+          "disputes": 79,
+          "dispute_coverage": 0.9620253164556962,
+          "clean_coverage": 0.8317650413458797,
+          "queue_share": 0.9905540673903849,
+          "alpha_dispute": 0.1268314312158568,
+          "alpha_clean": 0.07538437217206173
+        },
+        {
+          "from": "2027-06-20T00:00:00+00:00",
+          "n": 7155,
+          "disputes": 89,
+          "dispute_coverage": 0.9550561797752809,
+          "clean_coverage": 0.8325785451457685,
+          "queue_share": 0.9883997204751922,
+          "alpha_dispute": 0.12667679204059906,
+          "alpha_clean": 0.07242792326083895
+        },
+        {
+          "from": "2027-07-20T00:00:00+00:00",
+          "n": 7237,
+          "disputes": 102,
+          "dispute_coverage": 0.9607843137254902,
+          "clean_coverage": 0.8407848633496846,
+          "queue_share": 0.988945695730275,
+          "alpha_dispute": 0.13167679204059907,
+          "alpha_clean": 0.06894956859378876
+        },
+        {
+          "from": "2027-08-19T00:00:00+00:00",
+          "n": 3665,
+          "disputes": 47,
+          "dispute_coverage": 0.9148936170212766,
+          "clean_coverage": 0.8474295190713101,
+          "queue_share": 0.9860845839017736,
+          "alpha_dispute": 0.13464976501357204,
+          "alpha_clean": 0.06540572422677365
+        }
+      ]
+    },
+    {
+      "scheme": "rolling+aci",
+      "gamma": 0.05,
+      "dispute_coverage": 0.884046052631579,
+      "clean_coverage": 0.8768535813669806,
+      "queue_share": 0.917746919395561,
+      "cost_per_1k": 5967.328875720692,
+      "vs_static_per_1k": [
+        416.3186748690499,
+        388.44243060396843,
+        442.12013783820595
+      ],
+      "windows": [
+        {
+          "from": "2026-05-26T00:00:00+00:00",
+          "n": 6361,
+          "disputes": 72,
+          "dispute_coverage": 1.0,
+          "clean_coverage": 0.8564159643822548,
+          "queue_share": 0.9927684326363779,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-06-25T00:00:00+00:00",
+          "n": 6425,
+          "disputes": 71,
+          "dispute_coverage": 0.9859154929577465,
+          "clean_coverage": 0.8600881334592383,
+          "queue_share": 0.9926848249027237,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-07-25T00:00:00+00:00",
+          "n": 6456,
+          "disputes": 62,
+          "dispute_coverage": 0.9838709677419355,
+          "clean_coverage": 0.8650297153581482,
+          "queue_share": 0.9919454770755886,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-08-24T00:00:00+00:00",
+          "n": 6564,
+          "disputes": 62,
+          "dispute_coverage": 0.967741935483871,
+          "clean_coverage": 0.8597354660104584,
+          "queue_share": 0.9907068860450945,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-09-23T00:00:00+00:00",
+          "n": 6539,
+          "disputes": 78,
+          "dispute_coverage": 0.8846153846153846,
+          "clean_coverage": 0.8712273641851107,
+          "queue_share": 0.8718458479889891,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-10-23T00:00:00+00:00",
+          "n": 6593,
+          "disputes": 58,
+          "dispute_coverage": 0.9137931034482759,
+          "clean_coverage": 0.8732976281560826,
+          "queue_share": 0.9372061277112088,
+          "alpha_dispute": 0.10500000000000001,
+          "alpha_clean": 0.09782079821911274
+        },
+        {
+          "from": "2026-11-22T00:00:00+00:00",
+          "n": 6672,
+          "disputes": 71,
+          "dispute_coverage": 0.9014084507042254,
+          "clean_coverage": 0.8789577336767157,
+          "queue_share": 0.9235611510791367,
+          "alpha_dispute": 0.10929577464788734,
+          "alpha_clean": 0.09582520489207466
+        },
+        {
+          "from": "2026-12-22T00:00:00+00:00",
+          "n": 7132,
+          "disputes": 100,
+          "dispute_coverage": 0.64,
+          "clean_coverage": 0.8829635949943118,
+          "queue_share": 0.8533370723499719,
+          "alpha_dispute": 0.11348932303498412,
+          "alpha_clean": 0.09407669065998207
+        },
+        {
+          "from": "2027-01-21T00:00:00+00:00",
+          "n": 7261,
+          "disputes": 97,
+          "dispute_coverage": 0.6597938144329897,
+          "clean_coverage": 0.8946119486320492,
+          "queue_share": 0.6881972180140477,
+          "alpha_dispute": 0.11687641980917766,
+          "alpha_clean": 0.092063463960505
+        },
+        {
+          "from": "2027-02-20T00:00:00+00:00",
+          "n": 7023,
+          "disputes": 70,
+          "dispute_coverage": 0.8428571428571429,
+          "clean_coverage": 0.8873867395368905,
+          "queue_share": 0.7970952584365656,
+          "alpha_dispute": 0.11610718903994689,
+          "alpha_clean": 0.09062483216976053
+        },
+        {
+          "from": "2027-03-22T00:00:00+00:00",
+          "n": 6962,
+          "disputes": 74,
+          "dispute_coverage": 0.8648648648648649,
+          "clean_coverage": 0.8893728222996515,
+          "queue_share": 0.852484918126975,
+          "alpha_dispute": 0.11679684421236068,
+          "alpha_clean": 0.08928971357756466
+        },
+        {
+          "from": "2027-04-21T00:00:00+00:00",
+          "n": 7010,
+          "disputes": 84,
+          "dispute_coverage": 0.8809523809523809,
+          "clean_coverage": 0.8827606121859659,
+          "queue_share": 0.8990014265335236,
+          "alpha_dispute": 0.11686726674757195,
+          "alpha_clean": 0.08823760026140044
+        },
+        {
+          "from": "2027-05-21T00:00:00+00:00",
+          "n": 7093,
+          "disputes": 79,
+          "dispute_coverage": 0.9493670886075949,
+          "clean_coverage": 0.8828058169375534,
+          "queue_share": 0.9885802904271818,
+          "alpha_dispute": 0.10386726674757195,
+          "alpha_clean": 0.08738578001111603
+        },
+        {
+          "from": "2027-06-20T00:00:00+00:00",
+          "n": 7155,
+          "disputes": 89,
+          "dispute_coverage": 0.9550561797752809,
+          "clean_coverage": 0.8780073591848288,
+          "queue_share": 0.9888190076869322,
+          "alpha_dispute": 0.09185695746922143,
+          "alpha_clean": 0.0871163774427185
+        },
+        {
+          "from": "2027-07-20T00:00:00+00:00",
+          "n": 7237,
+          "disputes": 102,
+          "dispute_coverage": 0.9607843137254902,
+          "clean_coverage": 0.8818500350385424,
+          "queue_share": 0.9892220533370181,
+          "alpha_dispute": 0.08899981461207856,
+          "alpha_clean": 0.08648571441956303
+        },
+        {
+          "from": "2027-08-19T00:00:00+00:00",
+          "n": 3665,
+          "disputes": 47,
+          "dispute_coverage": 0.9148936170212766,
+          "clean_coverage": 0.8800442233278054,
+          "queue_share": 0.9852660300136425,
+          "alpha_dispute": 0.08724305785532181,
+          "alpha_clean": 0.08595435553454561
+        }
+      ]
+    }
+  ],
+  "sensitivity": [
+    {
+      "scheme": "aci",
+      "gamma": 0.01,
+      "dispute_coverage": 0.962171052631579,
+      "clean_coverage": 0.8147562230778028,
+      "queue_share": 0.9878754192259863,
+      "cost_per_1k": 6381.236687926292,
+      "vs_static_per_1k": [
+        2.410862663450253,
+        -2.2963798540718283,
+        6.095401032050638
+      ],
+      "windows": [
+        {
+          "from": "2026-05-26T00:00:00+00:00",
+          "n": 6361,
+          "disputes": 72,
+          "dispute_coverage": 1.0,
+          "clean_coverage": 0.8564159643822548,
+          "queue_share": 0.9927684326363779,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-06-25T00:00:00+00:00",
+          "n": 6425,
+          "disputes": 71,
+          "dispute_coverage": 0.9859154929577465,
+          "clean_coverage": 0.8474976392823418,
+          "queue_share": 0.9925291828793774,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-07-25T00:00:00+00:00",
+          "n": 6456,
+          "disputes": 62,
+          "dispute_coverage": 0.9838709677419355,
+          "clean_coverage": 0.8437597747888645,
+          "queue_share": 0.991635687732342,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-08-24T00:00:00+00:00",
+          "n": 6564,
+          "disputes": 62,
+          "dispute_coverage": 0.9838709677419355,
+          "clean_coverage": 0.8300522916025839,
+          "queue_share": 0.9937538086532602,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-09-23T00:00:00+00:00",
+          "n": 6539,
+          "disputes": 78,
+          "dispute_coverage": 0.9615384615384616,
+          "clean_coverage": 0.8328432131249033,
+          "queue_share": 0.992659428047102,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-10-23T00:00:00+00:00",
+          "n": 6593,
+          "disputes": 58,
+          "dispute_coverage": 0.9655172413793104,
+          "clean_coverage": 0.8284621270084163,
+          "queue_share": 0.9910511148187472,
+          "alpha_dispute": 0.101,
+          "alpha_clean": 0.09956415964382255
+        },
+        {
+          "from": "2026-11-22T00:00:00+00:00",
+          "n": 6672,
+          "disputes": 71,
+          "dispute_coverage": 1.0,
+          "clean_coverage": 0.8263899409180427,
+          "queue_share": 0.9913069544364509,
+          "alpha_dispute": 0.10185915492957748,
+          "alpha_clean": 0.09903913603664596
+        },
+        {
+          "from": "2026-12-22T00:00:00+00:00",
+          "n": 7132,
+          "disputes": 100,
+          "dispute_coverage": 0.9,
+          "clean_coverage": 0.8216723549488054,
+          "queue_share": 0.9743409983174425,
+          "alpha_dispute": 0.10269786460699683,
+          "alpha_clean": 0.09847673378453461
+        },
+        {
+          "from": "2027-01-21T00:00:00+00:00",
+          "n": 7261,
+          "disputes": 97,
+          "dispute_coverage": 0.9175257731958762,
+          "clean_coverage": 0.8249581239530989,
+          "queue_share": 0.9691502547858422,
+          "alpha_dispute": 0.10353657428441618,
+          "alpha_clean": 0.09777725670056045
+        },
+        {
+          "from": "2027-02-20T00:00:00+00:00",
+          "n": 7023,
+          "disputes": 70,
+          "dispute_coverage": 1.0,
+          "clean_coverage": 0.8102977132173163,
+          "queue_share": 0.9826285063363235,
+          "alpha_dispute": 0.10415195889980079,
+          "alpha_clean": 0.09710568883180948
+        },
+        {
+          "from": "2027-03-22T00:00:00+00:00",
+          "n": 6962,
+          "disputes": 74,
+          "dispute_coverage": 0.9594594594594594,
+          "clean_coverage": 0.8002322880371661,
+          "queue_share": 0.9900890548692904,
+          "alpha_dispute": 0.1048071313135939,
+          "alpha_clean": 0.09639031010189364
+        },
+        {
+          "from": "2027-04-21T00:00:00+00:00",
+          "n": 7010,
+          "disputes": 84,
+          "dispute_coverage": 0.9642857142857143,
+          "clean_coverage": 0.7917990181923188,
+          "queue_share": 0.9904422253922968,
+          "alpha_dispute": 0.1058071313135939,
+          "alpha_clean": 0.09565420951107406
+        },
+        {
+          "from": "2027-05-21T00:00:00+00:00",
+          "n": 7093,
+          "disputes": 79,
+          "dispute_coverage": 0.9620253164556962,
+          "clean_coverage": 0.78714000570288,
+          "queue_share": 0.9909770195967855,
+          "alpha_dispute": 0.1058071313135939,
+          "alpha_clean": 0.09487093306056212
+        },
+        {
+          "from": "2027-06-20T00:00:00+00:00",
+          "n": 7155,
+          "disputes": 89,
+          "dispute_coverage": 0.9550561797752809,
+          "clean_coverage": 0.7790829323521087,
+          "queue_share": 0.9890985324947589,
+          "alpha_dispute": 0.10598238904555267,
+          "alpha_clean": 0.0941205143000931
+        },
+        {
+          "from": "2027-07-20T00:00:00+00:00",
+          "n": 7237,
+          "disputes": 102,
+          "dispute_coverage": 0.9607843137254902,
+          "clean_coverage": 0.7767344078486335,
+          "queue_share": 0.9892220533370181,
+          "alpha_dispute": 0.10698238904555267,
+          "alpha_clean": 0.09322349143226627
+        },
+        {
+          "from": "2027-08-19T00:00:00+00:00",
+          "n": 3665,
+          "disputes": 47,
+          "dispute_coverage": 0.9361702127659575,
+          "clean_coverage": 0.7725262576008844,
+          "queue_share": 0.9869031377899045,
+          "alpha_dispute": 0.10757698364014727,
+          "alpha_clean": 0.09222581431263793
+        }
+      ]
+    },
+    {
+      "scheme": "aci",
+      "gamma": 0.2,
+      "dispute_coverage": 0.9375,
+      "clean_coverage": 0.8974859909274577,
+      "queue_share": 0.9825243998944869,
+      "cost_per_1k": 6337.75873544485,
+      "vs_static_per_1k": [
+        45.88881514489174,
+        28.937088145797105,
+        61.78316182358434
+      ],
+      "windows": [
+        {
+          "from": "2026-05-26T00:00:00+00:00",
+          "n": 6361,
+          "disputes": 72,
+          "dispute_coverage": 1.0,
+          "clean_coverage": 0.8564159643822548,
+          "queue_share": 0.9927684326363779,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-06-25T00:00:00+00:00",
+          "n": 6425,
+          "disputes": 71,
+          "dispute_coverage": 0.9859154929577465,
+          "clean_coverage": 0.8474976392823418,
+          "queue_share": 0.9925291828793774,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-07-25T00:00:00+00:00",
+          "n": 6456,
+          "disputes": 62,
+          "dispute_coverage": 0.9838709677419355,
+          "clean_coverage": 0.8437597747888645,
+          "queue_share": 0.991635687732342,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-08-24T00:00:00+00:00",
+          "n": 6564,
+          "disputes": 62,
+          "dispute_coverage": 0.9838709677419355,
+          "clean_coverage": 0.8300522916025839,
+          "queue_share": 0.9937538086532602,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-09-23T00:00:00+00:00",
+          "n": 6539,
+          "disputes": 78,
+          "dispute_coverage": 0.9615384615384616,
+          "clean_coverage": 0.8328432131249033,
+          "queue_share": 0.992659428047102,
+          "alpha_dispute": 0.1,
+          "alpha_clean": 0.1
+        },
+        {
+          "from": "2026-10-23T00:00:00+00:00",
+          "n": 6593,
+          "disputes": 58,
+          "dispute_coverage": 0.9655172413793104,
+          "clean_coverage": 0.8410099464422341,
+          "queue_share": 0.9910511148187472,
+          "alpha_dispute": 0.12000000000000001,
+          "alpha_clean": 0.09128319287645095
+        },
+        {
+          "from": "2026-11-22T00:00:00+00:00",
+          "n": 6672,
+          "disputes": 71,
+          "dispute_coverage": 0.9859154929577465,
+          "clean_coverage": 0.8579003181336161,
+          "queue_share": 0.9910071942446043,
+          "alpha_dispute": 0.1371830985915493,
+          "alpha_clean": 0.08078272073291932
+        },
+        {
+          "from": "2026-12-22T00:00:00+00:00",
+          "n": 7132,
+          "disputes": 100,
+          "dispute_coverage": 0.84,
+          "clean_coverage": 0.875995449374289,
+          "queue_share": 0.9628435221536736,
+          "alpha_dispute": 0.15395729213993642,
+          "alpha_clean": 0.06953467569069223
+        },
+        {
+          "from": "2027-01-21T00:00:00+00:00",
+          "n": 7261,
+          "disputes": 97,
+          "dispute_coverage": 0.8144329896907216,
+          "clean_coverage": 0.9265773310999441,
+          "queue_share": 0.9472524445668641,
+          "alpha_dispute": 0.17073148568832353,
+          "alpha_clean": 0.055545134011208995
+        },
+        {
+          "from": "2027-02-20T00:00:00+00:00",
+          "n": 7023,
+          "disputes": 70,
+          "dispute_coverage": 0.9857142857142858,
+          "clean_coverage": 0.9372932547101971,
+          "queue_share": 0.9693863021500783,
+          "alpha_dispute": 0.18303917799601582,
+          "alpha_clean": 0.04211377663618965
+        },
+        {
+          "from": "2027-03-22T00:00:00+00:00",
+          "n": 6962,
+          "disputes": 74,
+          "dispute_coverage": 0.9459459459459459,
+          "clean_coverage": 0.9507839721254355,
+          "queue_share": 0.9843435794311979,
+          "alpha_dispute": 0.1961426262718779,
+          "alpha_clean": 0.030315765924636473
+        },
+        {
+          "from": "2027-04-21T00:00:00+00:00",
+          "n": 7010,
+          "disputes": 84,
+          "dispute_coverage": 0.9166666666666666,
+          "clean_coverage": 0.959717008374242,
+          "queue_share": 0.9794579172610557,
+          "alpha_dispute": 0.21332572486342719,
+          "alpha_clean": 0.021895829551359696
+        },
+        {
+          "from": "2027-05-21T00:00:00+00:00",
+          "n": 7093,
+          "disputes": 79,
+          "dispute_coverage": 0.9367088607594937,
+          "clean_coverage": 0.9662104362703166,
+          "queue_share": 0.9873114338079797,
+          "alpha_dispute": 0.20132572486342717,
+          "alpha_clean": 0.017094919426217492
+        },
+        {
+          "from": "2027-06-20T00:00:00+00:00",
+          "n": 7155,
+          "disputes": 89,
+          "dispute_coverage": 0.9550561797752809,
+          "clean_coverage": 0.9565525049532975,
+          "queue_share": 0.985883997204752,
+          "alpha_dispute": 0.18421232280157152,
+          "alpha_clean": 0.022410385646206326
+        },
+        {
+          "from": "2027-07-20T00:00:00+00:00",
+          "n": 7237,
+          "disputes": 102,
+          "dispute_coverage": 0.9411764705882353,
+          "clean_coverage": 0.9400140154169586,
+          "queue_share": 0.9846621528257565,
+          "alpha_dispute": 0.20135517994442867,
+          "alpha_clean": 0.029869036588245735
+        },
+        {
+          "from": "2027-08-19T00:00:00+00:00",
+          "n": 3665,
+          "disputes": 47,
+          "dispute_coverage": 0.8723404255319149,
+          "clean_coverage": 0.9170812603648425,
+          "queue_share": 0.9778990450204639,
+          "alpha_dispute": 0.21054436913361785,
+          "alpha_clean": 0.04002583101333285
+        }
+      ]
+    }
+  ],
+  "headline": "Over 16 walk-forward windows, static calibration's coverage sat an average distance from target of 6.5% on dispute charges (best alternative, aci: 6.2%, better) and 9.1% on clean charges (best alternative, rolling+aci: 2.3%, better)."
+}
