@@ -15,6 +15,8 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
+from chargeback_prediction.conformal.calibration import ConformalCalibration
+from chargeback_prediction.conformal.predictor import Band
 from chargeback_prediction.explain.factors import TransactionExplanation, explain_rows
 from chargeback_prediction.explain.run import (
     DEFAULT_BACKGROUND_SIZE,
@@ -34,6 +36,15 @@ from chargeback_prediction.reasoning.reasoner import RiskRationale, RiskReasoner
 from chargeback_prediction.registry import ModelRegistry, ModelVersion
 
 FloatArray = npt.NDArray[np.float64]
+
+_BAND_OUTPUT: dict[Band, tuple[list[str], str]] = {
+    Band.APPROVE: (["clean"], "approve"),
+    Band.BLOCK: (["dispute"], "block"),
+    Band.REVIEW: (["clean", "dispute"], "review"),
+    Band.EMPTY: ([], "review"),
+}
+"""Each band as served: the labels in the set and the decision it implies. An empty set and a
+two-label set both go to review; the set itself says which happened."""
 
 
 def artifact_id(kind: ModelKind, path: Path) -> str:
@@ -61,6 +72,8 @@ class Scorer:
     feature_names: tuple[str, ...] = FEATURE_NAMES
     registry_version: str | None = None
     """Registry version (``v0003``) when loaded from a model registry."""
+    calibration: ConformalCalibration | None = None
+    """Conformal thresholds of that version; without them scores carry no prediction set."""
 
     @classmethod
     def build(
@@ -72,6 +85,7 @@ class Scorer:
         model_id: str,
         llm: LLMClient | None = None,
         registry_version: str | None = None,
+        calibration: ConformalCalibration | None = None,
     ) -> Scorer:
         """Validate the pieces and fail fast if the model cannot be explained.
 
@@ -98,6 +112,7 @@ class Scorer:
             reasoner=RiskReasoner(client),
             llm_provider=client.name,
             registry_version=registry_version,
+            calibration=calibration,
         )
 
     @classmethod
@@ -169,7 +184,15 @@ class Scorer:
             model_id=version.model_id,
             llm=llm,
             registry_version=version.version,
+            calibration=registry.calibration(version.version),
         )
+
+    def decide(self, probabilities: FloatArray) -> list[tuple[list[str] | None, str | None]]:
+        """``(prediction set, band)`` per probability; both ``None`` when not calibrated."""
+        if self.calibration is None:
+            return [(None, None)] * len(probabilities)
+        bands = self.calibration.predictor.sets(probabilities).bands
+        return [_BAND_OUTPUT[Band(b)] for b in bands.tolist()]
 
     def score(self, X: FloatArray) -> FloatArray:
         """Dispute probability per row, in one vectorised call."""

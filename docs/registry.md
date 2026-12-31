@@ -34,6 +34,7 @@ uv run cbp train                                     # artifacts/baseline/
 uv run cbp registry register --model gbm             # v0001, the first version, becomes champion
 uv run cbp registry register --model logreg          # v0002 becomes challenger
 uv run cbp registry list
+uv run cbp registry calibrate                        # conformal thresholds for the champion
 
 uv run cbp serve --registry artifacts/registry       # champion answers, challenger shadows
 uv run cbp registry shadow-report                    # how far apart are they on live traffic?
@@ -53,8 +54,9 @@ shadow records go to `<registry>/shadow.jsonl` unless `CBP_SHADOW_LOG` says othe
 artifacts/registry/
   versions/v0002/model.joblib      byte-for-byte copy of the trained artifact
   versions/v0002/manifest.json     see below
+  versions/v0002/calibrations/     0001.json, 0002.json, ... conformal thresholds, latest wins
   aliases.json                     {"champion": "v0001", "challenger": "v0002", "history": []}
-  events.jsonl                     register / challenger / promote / rollback, append-only
+  events.jsonl                     register / calibrate / challenger / promote / rollback
   shadow.jsonl                     shadow scores written by the service
 ```
 
@@ -120,6 +122,42 @@ different `--level`, or `--force`.
 Exit codes make it schedulable: `0` when the challenger was (or, with `--dry-run`, would be)
 promoted, `1` when it was rejected or the data was insufficient, `2` for usage errors.
 
+## Conformal calibration
+
+A version can carry thresholds for [conformal prediction sets](conformal.md). With them, the
+service returns a set and a decision band next to each score, and `cbp monitor --registry`
+checks that the sets still cover what they promise.
+
+```bash
+uv run cbp generate --customers 20000 --days 1095 && uv run cbp features && uv run cbp train
+uv run cbp registry register
+uv run cbp registry calibrate --until 2027-05-01     # later charges are left to test coverage
+uv run cbp monitor --registry artifacts/registry
+```
+
+```
+calibrated v0001 (logreg@9fb4811379a0): cal@973a763dd0e2
+window 2027-02-01 → 2027-04-30: 228 disputed, 20,480 clean
+'dispute' in the set at score >= 0.0039 (target 90%); 'clean' at score <= 0.0193 (target 90%)
+```
+
+| set | band | when |
+|---|---|---|
+| `["clean"]` | `approve` | score at or below the clean cutoff and below the dispute cutoff |
+| `["dispute"]` | `block` | at or above the dispute cutoff and above the clean cutoff |
+| `["clean", "dispute"]` | `review` | at or above the dispute cutoff and at or below the clean cutoff |
+| `[]` | `review` | above the clean cutoff and below the dispute cutoff: neither conforms |
+
+- **Only unseen, matured charges.** The window starts at the version's training date by
+  default and may not reach back into training data, where scores are optimistic. Charges whose
+  dispute window is still open are skipped.
+- **Thresholds belong to one artifact.** Each calibration records the model's SHA-256, and
+  loading it under any other version is an `IntegrityError`.
+- **Recalibrating appends.** Earlier files stay, so the `calibration_id` logged with a past
+  decision still resolves to its thresholds. The service picks up the newest one on restart.
+- **A new champion needs its own.** `promote` and `rollback` say so when the incoming champion
+  has none; until then it serves `null` sets rather than another model's thresholds.
+
 ## Shadow scoring
 
 ```
@@ -169,5 +207,8 @@ gate's caution costs little.
   lose money under a fixed decision rule; the cost comparison catches that, PR-AUC does not.
   The cost model's defaults are illustrative; set your own unit economics before trusting the
   gate's verdict.
+- **Calibration is not part of the promotion gate.** The gate compares the cost rule on
+  probabilities, which thresholds do not change. Requiring a calibration to promote would block
+  an urgent model fix on having enough post-training disputes.
 - **Pickle is still pickle.** The hash check proves the artifact is the one that was
   registered, not that whoever registered it was trustworthy. Only load registries you control.

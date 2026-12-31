@@ -106,7 +106,9 @@ and Mastercard dispute ratios before the disputes arrive; see
 each representment and fight only the disputes worth fighting; see
 [docs/winrate.md](docs/winrate.md)) and `cbp conformal` (prediction sets with a proven dispute-recall
 level, what that recall costs in review volume, and a month-by-month check that the guarantee
-still holds; see [docs/conformal.md](docs/conformal.md)). Every command takes `--help`.
+still holds; see [docs/conformal.md](docs/conformal.md)). `cbp registry calibrate` stores those
+thresholds with a model version, so `/v1/score` returns the set and an approve / review / block
+band, and `cbp monitor --registry` tracks coverage as dispute labels arrive. Every command takes `--help`.
 
 ## Architecture
 

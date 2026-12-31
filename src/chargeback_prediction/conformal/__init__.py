@@ -1,5 +1,6 @@
 """Conformal prediction sets: dispute-recall guarantees on top of the risk score."""
 
+from chargeback_prediction.conformal.calibration import ConformalCalibration, calibrate_model
 from chargeback_prediction.conformal.predictor import (
     Band,
     ConformalPredictor,
@@ -17,12 +18,14 @@ from chargeback_prediction.conformal.triage import ReviewDesk, review_queue_row_
 
 __all__ = [
     "Band",
+    "ConformalCalibration",
     "ConformalConfig",
     "ConformalPredictor",
     "ConformalReport",
     "ConformalSplit",
     "PredictionSets",
     "ReviewDesk",
+    "calibrate_model",
     "conformal_quantile",
     "conformal_split",
     "review_queue_row_costs",

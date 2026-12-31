@@ -126,6 +126,23 @@ cleanly in review and in `/docs`; a test fails if they drift from `features/spec
 a typical transaction. Whether 5% means "send a pre-billing reminder" or "skip the retry" is
 business policy that changes faster than the model, so thresholds stay with the caller.
 
+**Prediction sets are optional and advisory.** When the champion is
+[calibrated](registry.md#conformal-calibration), `/v1/score`, `/v1/score:batch` and
+`/v1/score/authorization` add the conformal set and a band (`approve`, `block`, `review`) to each
+score, plus a `conformal` object with the `calibration_id`, levels, cutoffs and window;
+`GET /v1/model` reports the same object. Without a calibration (or without a registry) those
+fields are `null`, so existing clients are unaffected.
+
+```json
+{"transaction_id": "txn_demo_typical_renewal", "probability": 0.0060, "relative_risk": 0.63,
+ "prediction_set": ["clean", "dispute"], "band": "review"}
+```
+
+The band answers "can the model rule a label out at these miss rates?", not "what is cheapest?".
+A typical renewal can land in `review`, because catching 90% of disputes at a 1-2% base rate
+means a low cutoff ([conformal.md](conformal.md#what-it-finds-on-the-synthetic-data)). On the
+batch endpoint the sets added about 1 ms per 1,000 rows and half again to the response size.
+
 **Every response names its model.** `model_id` is the model kind plus a SHA-256 prefix of the
 artifact, so a score in an audit log can be traced to the exact model even after a retrain
 overwrites the artifact directory. Served from a registry, `GET /v1/model` also reports the
