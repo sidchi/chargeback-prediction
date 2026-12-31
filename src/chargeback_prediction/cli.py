@@ -25,9 +25,11 @@ Subcommands, in pipeline order:
 ``cbp bench``     scoring latency (p50/p99) and feature-building speed against a budget
 ``cbp conformal`` conformal prediction sets: dispute-recall guarantees, their review-queue price,
                   and a month-by-month check that the guarantee still holds
+``cbp adaptive``  backtest rolling and adaptive (ACI) conformal calibration against the static
+                  window on walk-forward origins
 
-``cbp demo`` runs the above except ``serve`` and ``conformal`` (which needs a longer history) on a
-fresh dataset, narrating each step.
+``cbp demo`` runs the above except ``serve``, ``conformal`` and ``adaptive`` (both need a longer
+history) on a fresh dataset, narrating each step.
 """
 
 from __future__ import annotations
@@ -47,6 +49,7 @@ from typing import TYPE_CHECKING
 from chargeback_prediction import __version__
 from chargeback_prediction.backtest import BacktestConfig
 from chargeback_prediction.benchmark.run import BenchmarkConfig
+from chargeback_prediction.conformal.adaptive_run import AdaptiveConfig
 from chargeback_prediction.conformal.run import ConformalConfig
 from chargeback_prediction.conformal.triage import ReviewDesk
 from chargeback_prediction.evaluation.bootstrap import DEFAULT_RESAMPLES
@@ -639,6 +642,36 @@ def _build_parser() -> argparse.ArgumentParser:
         help="exit with status 1 if either class's coverage interval lies wholly below its "
         "target (for scheduled jobs)",
     )
+
+    ad = sub.add_parser(
+        "adaptive",
+        help="Backtest static, rolling and adaptive (ACI) conformal calibration under drift.",
+        description="Train once, then replay static, rolling, ACI and rolling+ACI calibration "
+        "over walk-forward windows, using only labels matured by each window (see "
+        "docs/adaptive.md). Needs a long history: `cbp generate --customers 20000 --days 1095`.",
+    )
+    ad_defaults = AdaptiveConfig()
+    ad.add_argument(
+        "--features", type=Path, default=Path("data/features.csv"), help="feature table CSV"
+    )
+    ad.add_argument(
+        "--out", type=Path, default=Path("artifacts/adaptive"), help="artifact directory"
+    )
+    ad.add_argument("--model", choices=[k.value for k in ModelKind], default=ad_defaults.model)
+    ad.add_argument("--alpha-dispute", type=float, default=ad_defaults.alpha_dispute)
+    ad.add_argument("--alpha-clean", type=float, default=ad_defaults.alpha_clean)
+    ad.add_argument("--gamma", type=float, default=ad_defaults.gamma, help="ACI step size")
+    ad.add_argument("--min-train-days", type=int, default=ad_defaults.min_train_days)
+    ad.add_argument(
+        "--calibration-days",
+        type=int,
+        default=ad_defaults.calibration_days,
+        help="width of the static and rolling calibration windows",
+    )
+    ad.add_argument("--step-days", type=int, default=ad_defaults.step_days)
+    ad.add_argument("--label-gap-days", type=int, default=ad_defaults.label_gap_days)
+    ad.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
+    ad.add_argument("--seed", type=int, default=0)
 
     pf = sub.add_parser(
         "bench",
@@ -1777,6 +1810,51 @@ def _cmd_conformal(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
     return 0
 
 
+def _cmd_adaptive(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from chargeback_prediction.conformal.adaptive_report import (
+        caveats,
+        headline,
+        write_artifacts,
+    )
+    from chargeback_prediction.conformal.adaptive_run import run_adaptive
+
+    try:
+        matrix = FeatureMatrix.read_csv(args.features)
+    except FileNotFoundError:
+        parser.error(f"{args.features} not found; run `cbp features` first")
+    except ValueError as exc:
+        parser.error(str(exc))
+    try:
+        config = AdaptiveConfig(
+            model=ModelKind(args.model),
+            alpha_dispute=args.alpha_dispute,
+            alpha_clean=args.alpha_clean,
+            gamma=args.gamma,
+            min_train_days=args.min_train_days,
+            calibration_days=args.calibration_days,
+            step_days=args.step_days,
+            label_gap_days=args.label_gap_days,
+            n_resamples=args.resamples,
+            seed=args.seed,
+        )
+        report = run_adaptive(matrix, config)
+    except ValueError as exc:
+        parser.error(str(exc))
+    paths = write_artifacts(report, args.out)
+
+    print(f"{'scheme':<13}{'dispute':>9}{'clean':>8}{'queue':>8}{'cost/1k':>10}")
+    for r in report.results:
+        print(
+            f"{r.scheme.value:<13}{r.dispute_coverage.rate:>9.1%}{r.clean_coverage.rate:>8.1%}"
+            f"{r.queue_share:>8.1%}{r.cost_per_1k:>10,.0f}"
+        )
+    print(f"\n{headline(report)}")
+    for note in caveats(report):
+        print(f"caveat: {note}")
+    print(f"wrote {paths['report']}, {paths['metrics'].name}, {paths['figure'].name}")
+    return 0
+
+
 def _cmd_benchmark(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     from chargeback_prediction.benchmark import load_transactions, run_benchmark, write_artifacts
 
@@ -1936,6 +2014,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_bench(args, parser)
     if args.command == "conformal":
         return _cmd_conformal(args, parser)
+    if args.command == "adaptive":
+        return _cmd_adaptive(args, parser)
     if args.command == "demo":
         return _cmd_demo(args, parser)
     raise AssertionError(f"unhandled command {args.command!r}")  # pragma: no cover
