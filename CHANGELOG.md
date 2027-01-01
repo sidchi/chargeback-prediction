@@ -9,6 +9,9 @@ service contract (`/v1/*`) and the documented Python modules.
 
 ### Added
 
+- **`cbp adaptive`**: walk-forward backtest of static, rolling, ACI and rolling+ACI conformal
+  calibration with 120-day delayed labels: coverage per class and window, review-queue share and
+  cost with paired intervals, and a step-size sensitivity table. See `docs/adaptive.md`.
 - **Served prediction sets**: `cbp registry calibrate` fits conformal thresholds for a model
   version on matured charges it did not train on and stores them with the version, bound to the
   artifact hash and append-only. `/v1/score`, `/v1/score:batch` and `/v1/score/authorization`
